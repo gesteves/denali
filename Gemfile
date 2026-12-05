@@ -1,7 +1,7 @@
 source 'https://rubygems.org'
 ruby '4.0.10'
 
-gem 'rails', '8.1.4'
+gem 'rails', '8.1.4.1'
 gem 'pg', '~> 1.7'
 gem 'puma'
 
@@ -33,7 +33,7 @@ gem 'redcarpet'
 gem 'sanitize'
 gem 'exifr', require: nil
 gem 'acts-as-taggable-on'
-gem 'httparty', '~> 0.24'
+gem 'httparty', '~> 0.25'
 gem 'kaminari'
 gem 'rack-brotli'
 gem 'htmlentities'
@@ -75,7 +75,7 @@ group :development, :test do
 end
 
 group :test do
-  gem 'rspec-rails', '~> 8.0'
+  gem 'rspec-rails', '~> 8.1'
   gem 'factory_bot_rails'
   gem 'shoulda-matchers'
   gem 'webmock'
