@@ -588,6 +588,26 @@ RSpec.describe Entry, type: :model do
     end
   end
 
+  # The admin's entry cards subscribe to their entry's stream and refresh as it changes.
+  describe 'admin page refreshes' do
+    let!(:entry) { create(:entry, :draft, :with_photo, blog: blog, user: user) }
+
+    before { allow(Turbo::StreamsChannel).to receive(:broadcast_refresh_later_to) }
+
+    it 'broadcasts a refresh when the entry is updated' do
+      entry.update!(title: 'A new title')
+
+      expect(Turbo::StreamsChannel).to have_received(:broadcast_refresh_later_to).with(entry, any_args)
+    end
+
+    # The photo jobs save the photo, which reaches the entry only as a touch.
+    it 'broadcasts a refresh when one of its photos is saved' do
+      entry.photos.first.update!(location: 'Somewhere')
+
+      expect(Turbo::StreamsChannel).to have_received(:broadcast_refresh_later_to).with(entry, any_args)
+    end
+  end
+
   describe 'captions' do
     let(:entry) { create(:entry, :published, :with_photo, blog: blog, user: user) }
 
@@ -646,6 +666,19 @@ RSpec.describe Entry, type: :model do
         entry.reload.update_caption_validity
 
         expect(entry.reload).to have_attributes(valid_threads_caption: false, valid_mastodon_caption: true)
+      end
+
+      # The admin's cards and list pages are cached on the entry and the blog.
+      it 'expires the admin’s cached cards and refreshes its pages' do
+        entry.update_columns(updated_at: 1.day.ago)
+        allow(Turbo::StreamsChannel).to receive(:broadcast_refresh_later_to)
+        blog.update_columns(updated_at: 1.day.ago)
+
+        entry.reload.update_caption_validity
+
+        expect(entry.reload.updated_at).to be > 1.minute.ago
+        expect(blog.reload.updated_at).to be > 1.minute.ago
+        expect(Turbo::StreamsChannel).to have_received(:broadcast_refresh_later_to).with(entry, any_args)
       end
     end
   end

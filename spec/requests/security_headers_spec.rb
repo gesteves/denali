@@ -44,6 +44,14 @@ RSpec.describe "Security headers", type: :request do
       expect(directives.find { |d| d.start_with?('connect-src') }).to include('https://ka-p.fontawesome.com')
     end
 
+    # The live page refreshes subscribe over Action Cable's websocket.
+    it "lets the page connect to its own host's websocket" do
+      get admin_entries_path
+
+      directives = response.headers['Content-Security-Policy-Report-Only'].split(';').map(&:strip)
+      expect(directives.find { |d| d.start_with?('connect-src') }).to include('ws://www.example.com')
+    end
+
     # Browsers fetch module scripts with CORS, which the public asset host
     # doesn't send, so the admin's JavaScript failed to load from there.
     context "with a public asset host" do

@@ -2,12 +2,13 @@ require_relative "boot"
 
 require "rails"
 # Only the frameworks the app uses; rails/all would also load Action Mailer,
-# Action Cable, Action Text and Action Mailbox, which it doesn't.
+# Action Text and Action Mailbox, which it doesn't.
 require "active_record/railtie"
 require "active_storage/engine"
 require "active_job/railtie" # Active Storage analyzes and purges through it
 require "action_controller/railtie"
 require "action_view/railtie"
+require "action_cable/engine" # Turbo Stream broadcasts that refresh admin pages
 
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.

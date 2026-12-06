@@ -53,6 +53,9 @@ Rails.application.configure do
     }
   end
 
+  # Only the admin, which Fly serves directly, opens Action Cable connections.
+  config.action_cable.allowed_request_origins = ["https://#{ENV['DOMAIN_ADMIN']}"]
+
   # Prevent health checks from clogging up the logs.
   config.silence_healthcheck_path = "/healthcheck"
 

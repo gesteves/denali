@@ -11,6 +11,7 @@
   <%= yield :stylesheets %>
   <%= stylesheet_link_tag 'admin', media: 'all', 'data-turbo-track': 'reload' %>
   <%= csrf_meta_tags %>
+  <%= action_cable_meta_tag %>
   <%= yield :javascript %>
   <%# A module (deferred like before), since the build splits Mapbox into a chunk it imports. %>
   <%= javascript_include_tag 'admin', type: 'module', 'data-turbo-track': 'reload' %>

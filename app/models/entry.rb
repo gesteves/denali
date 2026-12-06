@@ -40,6 +40,10 @@ class Entry < ApplicationRecord
   after_commit :sync_standard_site_later, on: [:create, :update], if: -> { standard_site_fields_changed? && standard_site_record_affected? }
   after_commit :delete_standard_site_document, on: :destroy
 
+  # The admin's entry cards subscribe to their entry and refresh as the photo jobs fill it in. Each
+  # job's save touches the entry, which counts as an update; the refreshes are debounced.
+  broadcasts_refreshes
+
   acts_as_taggable_on :tags, :equipment, :locations, :styles
   acts_as_list scope: :blog
 
@@ -1065,11 +1069,16 @@ class Entry < ApplicationRecord
   end
 
   # Records whether each network's caption fits, which the admin flags and the random shares
-  # filter on. Without callbacks: it's a cache of the captions, not an edit.
+  # filter on. Without callbacks: it's a cache of the captions, not an edit. It still moves
+  # updated_at, on this entry and on the blog the admin's list pages are cached on, and refreshes
+  # the admin's pages, so the flags show.
   #
   # @return [void]
   def update_caption_validity
-    update_columns(SHARE_NETWORKS.to_h { |network| [:"valid_#{network.downcase}_caption", valid_caption_for?(network)] })
+    validity = SHARE_NETWORKS.to_h { |network| [:"valid_#{network.downcase}_caption", valid_caption_for?(network)] }
+    update_columns(validity.merge(updated_at: Time.current))
+    blog.touch
+    broadcast_refresh_later
   end
 
   # The Cache-Tag values whose cached responses this entry appears in. Mirrors
