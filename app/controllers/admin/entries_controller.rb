@@ -11,6 +11,7 @@ class Admin::EntriesController < AdminController
     set_srcset
     @page = params[:page] || 1
     @entries = @photoblog.entries.includes(:blog, photos: [:image_attachment, :image_blob], taggings: :tag).published.page(@page)
+    return if redirect_past_last_page(@entries)
     @page_title = 'Published'
     respond_to do |format|
       format.html
@@ -23,6 +24,7 @@ class Admin::EntriesController < AdminController
     @page = params[:page] || 1
     @count = ([@photoblog.publish_schedules_count.presence || 0, 1].max) * 7
     @entries = @photoblog.entries.includes(:blog, blog: :publish_schedules, photos: [:image_attachment, :image_blob], taggings: :tag).queued.page(@page).per(@count)
+    return if redirect_past_last_page(@entries)
     @page_title = 'Queued'
     respond_to do |format|
       format.html
@@ -34,6 +36,7 @@ class Admin::EntriesController < AdminController
     set_srcset
     @page = params[:page] || 1
     @entries = @photoblog.entries.includes(:blog, photos: [:image_attachment, :image_blob], taggings: :tag).drafted.page(@page)
+    return if redirect_past_last_page(@entries)
     @page_title = 'Drafts'
     respond_to do |format|
       format.html
@@ -46,6 +49,7 @@ class Admin::EntriesController < AdminController
     @page = params[:page] || 1
     entries = @photoblog.entries.includes(photos: [:image_attachment, :image_blob], taggings: :tag).tagged_with(@tag_list, any: true).order('entries.created_at DESC')
     @entries = entries.page(@page)
+    return if redirect_past_last_page(@entries)
     @page_title = "Entries tagged \"#{@tag_list.first}\""
     @tagged_count = entries.size
     raise ActiveRecord::RecordNotFound if @tags.empty? || @entries.empty?
@@ -64,6 +68,7 @@ class Admin::EntriesController < AdminController
       .order('entries.created_at DESC')
     @entries_count = entries.reorder(nil).count
     @entries = entries.page(@page)
+    return if redirect_past_last_page(@entries)
     @page_title = 'Alt text review'
     respond_to do |format|
       format.html
@@ -94,6 +99,7 @@ class Admin::EntriesController < AdminController
       .send("by_#{platform}_share_priority")
       .includes(:blog, photos: [:image_attachment, :image_blob], taggings: :tag)
       .page(@page)
+    return if redirect_past_last_page(@entries)
     @page_title = "Randomly shareable on #{platform_name}"
     @page_subtitle = schedule['description']
     respond_to do |format|
@@ -111,6 +117,7 @@ class Admin::EntriesController < AdminController
       .where(post_to_instagram: false)
       .order(published_at: :desc)
     @entries = base_query.includes(:blog, photos: [:image_attachment, :image_blob], taggings: :tag).page(@page)
+    return if redirect_past_last_page(@entries)
     @page_title = 'Unshareable'
     respond_to do |format|
       format.html
@@ -617,6 +624,20 @@ class Admin::EntriesController < AdminController
       @page_title = "Editing “#{@entry.title_was.presence || @entry.title}”"
       @srcset = PHOTOS[:admin_edit][:srcset]
       @sizes = PHOTOS[:admin_edit][:sizes].join(', ')
+    end
+
+    # A list open in a tab refreshes as entries leave it, which can take away the page it's on.
+    # Rather than show that page empty, as though the whole list were, go to the last one left.
+    # Turbo follows the redirect on a refresh.
+    #
+    # @param entries [Kaminari::PaginatableArray, ActiveRecord::Relation] the page's entries.
+    # @return [Boolean] whether it redirected.
+    def redirect_past_last_page(entries)
+      return false unless entries.out_of_range? && entries.total_pages.positive?
+
+      last_page = entries.total_pages
+      redirect_to url_for(request.path_parameters.merge(page: (last_page if last_page > 1), only_path: true))
+      true
     end
 
     def set_srcset
