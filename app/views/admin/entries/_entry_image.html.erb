@@ -1,5 +1,8 @@
 <% photo = entry.photos&.first %>
 <div class="card-image">
+  <%# The id changes with the image, so a page refresh swaps in a new <img> rather than morphing the
+      old one, which would show the previous image stretched until the new one loads. A morph also
+      puts back the placeholder class, so the controller takes it off again. %>
   <a class="image image-container" href="<%= entry.permalink_url %>">
     <%= responsive_image_tag(
       photo: photo,
@@ -9,8 +12,9 @@
         class: 'placeholder',
         style: css_placeholder_background(photo),
         title: photo.alt_text,
+        id: admin_entry_image_id(entry, photo),
         'data-controller': 'placeholder',
-        'data-action': 'load->placeholder#removeBackground'
+        'data-action': 'load->placeholder#removeBackground turbo:morph-element->placeholder#removeBackground'
       }) %>
   </a>
 </div>

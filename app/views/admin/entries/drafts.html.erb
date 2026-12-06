@@ -1,4 +1,5 @@
 <% turbo_refreshes_with method: :morph, scroll: :preserve %>
+<%= turbo_stream_from(*Entry.list_stream_for(@photoblog)) %>
 <% cache [@photoblog, @page] do %>
   <h1 class="title is-size-5-mobile">Drafts</h1>
   <h2 class="subtitle is-size-6-mobile"><%= pluralize_with_delimiter 'entry', @entries.total_count %></h2>
