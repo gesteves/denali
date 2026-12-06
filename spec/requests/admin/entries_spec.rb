@@ -36,6 +36,15 @@ RSpec.describe "Admin::Entries", type: :request do
       expect(response.body).to include('<meta name="action-cable-url"')
     end
 
+    # So a refresh moves a card, and its subscription, rather than rewriting each card below one
+    # that's added with its neighbor's.
+    it "gives the card and its subscription ids" do
+      get admin_entry_path(entry)
+
+      expect(response.body).to include(%(id="entry_#{entry.id}"))
+      expect(response.body).to include(%(id="stream_entry_#{entry.id}"))
+    end
+
     it "subscribes a list page to each entry on it" do
       draft = create(:entry, :draft, :with_photo, blog: blog, user: user)
       draft.photos.each { |p| attach_image_to_photo(p) }
@@ -91,6 +100,43 @@ RSpec.describe "Admin::Entries", type: :request do
   describe "GET /admin/entries/tagged/:tag" do
     it "renders successfully" do
       get admin_tagged_entries_path(tag: 'washington')
+      expect(response).to have_http_status(:success)
+    end
+  end
+
+  # A list open in a tab refreshes as entries leave it, which can take away the page it's on.
+  describe "a page past the last one" do
+    it "goes to the last page left" do
+      create_list(:entry, 11, :draft, blog: blog, user: user)
+
+      get drafts_admin_entries_path(page: 5)
+
+      expect(response).to redirect_to(drafts_admin_entries_path(page: 2))
+    end
+
+    it "goes to the first page, without a page number, when that's all there is" do
+      create(:entry, :queued, blog: blog, user: user)
+
+      get queued_admin_entries_path(page: 2)
+
+      expect(response).to redirect_to(queued_admin_entries_path)
+    end
+
+    it "keeps the rest of the path" do
+      get admin_tagged_entries_path(tag: 'washington', page: 2)
+
+      expect(response).to redirect_to(admin_tagged_entries_path(tag: 'washington'))
+    end
+
+    it "is left alone when the list is empty" do
+      get drafts_admin_entries_path(page: 2)
+
+      expect(response).to have_http_status(:success)
+    end
+
+    it "is left alone when it's in range" do
+      get admin_entries_path(page: 1)
+
       expect(response).to have_http_status(:success)
     end
   end

@@ -623,6 +623,29 @@ RSpec.describe Entry, type: :model do
         expect(Turbo::StreamsChannel).to have_received(:broadcast_refresh_later_to).with(*list_stream, any_args).at_least(:once)
       end
 
+      # The queued and published pages both. A queued entry is published from its own
+      # after_commit, which skips every callback declared after it.
+      it 'refresh when a queued entry is published' do
+        queued = create(:entry, :queued, blog: blog, user: user)
+        # Set after the create, which broadcasts too, so only the publish counts.
+        expect(Turbo::StreamsChannel).to receive(:broadcast_refresh_later_to).with(*list_stream, any_args).at_least(:once)
+        expect(Turbo::StreamsChannel).to receive(:broadcast_refresh_later_to).with(queued, any_args).at_least(:once)
+
+        Entry.find(queued.id).publish
+      end
+
+      # Their publish dates move up with them, and their cards are cached on their updated_at.
+      it 'expire the cards of the entries behind one that leaves the queue' do
+        first = create(:entry, :queued, blog: blog, user: user)
+        second = create(:entry, :queued, blog: blog, user: user)
+        second.update_columns(updated_at: 1.day.ago)
+
+        Entry.find(first.id).publish
+
+        expect(second.reload).to have_attributes(position: 1)
+        expect(second.updated_at).to be > 1.minute.ago
+      end
+
       it 'refresh when an entry is deleted' do
         Entry.find(entry.id).destroy
 

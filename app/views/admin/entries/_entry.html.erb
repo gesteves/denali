@@ -1,7 +1,9 @@
-<%# Background jobs refresh the page as they change the entry (Entry.broadcasts_refreshes). %>
-<%= turbo_stream_from entry %>
+<%# Background jobs refresh the page as they change the entry (Entry.broadcasts_refreshes). The ids
+    let a refresh move a card, and its subscription, when entries are added above it, instead of
+    rewriting every card below with its neighbor's. %>
+<%= turbo_stream_from entry, id: dom_id(entry, :stream) %>
 <% cache admin_entry_cache_key(entry) do %>
-  <div class="card">
+  <div class="card" id="<%= dom_id(entry) %>">
     <%= render partial: 'entry_image', object: entry, as: :entry %>
     <div class="card-content">
       <%= render partial: 'entry_content', object: entry, as: :entry %>
