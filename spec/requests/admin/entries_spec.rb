@@ -45,6 +45,19 @@ RSpec.describe "Admin::Entries", type: :request do
       expect(response.body).to include(Turbo::StreamsChannel.signed_stream_name(draft))
       expect(response.body).to include('<meta name="turbo-refresh-method" content="morph">')
     end
+
+    # It has no card, and so no subscription, for an entry that's new to it.
+    it "subscribes a list page to the blog's entries" do
+      get queued_admin_entries_path
+
+      expect(response.body).to include(Turbo::StreamsChannel.signed_stream_name(Entry.list_stream_for(blog)))
+    end
+
+    it "keeps the entry's own page off the blog's entries" do
+      get admin_entry_path(entry)
+
+      expect(response.body).not_to include(Turbo::StreamsChannel.signed_stream_name(Entry.list_stream_for(blog)))
+    end
   end
 
   describe "post-action redirect" do

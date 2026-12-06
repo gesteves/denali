@@ -16,6 +16,16 @@ module Admin::EntriesHelper
     entry.is_queued? ? [entry, queue_clock] : entry
   end
 
+  # The id of an entry card's image, which changes along with the image it shows: the blog's
+  # placeholder until the photo's dimensions are known, then the photo's own file.
+  def admin_entry_image_id(entry, photo)
+    if photo&.has_dimensions?
+      "entry_#{entry.id}_image_#{photo.image.blob.id}"
+    else
+      "entry_#{entry.id}_image_placeholder"
+    end
+  end
+
   def share_markdown(entry)
     text = []
     text << "[#{entry.plain_title}](#{entry.permalink_url})"

@@ -606,6 +606,35 @@ RSpec.describe Entry, type: :model do
 
       expect(Turbo::StreamsChannel).to have_received(:broadcast_refresh_later_to).with(entry, any_args)
     end
+
+    # The list pages have no card, and so no subscription, for an entry that's new to them.
+    describe "the blog's list pages" do
+      let(:list_stream) { Entry.list_stream_for(blog) }
+
+      it 'refresh when an entry is created' do
+        create(:entry, :queued, blog: blog, user: user)
+
+        expect(Turbo::StreamsChannel).to have_received(:broadcast_refresh_later_to).with(*list_stream, any_args)
+      end
+
+      it 'refresh when an entry changes status' do
+        Entry.find(entry.id).queue
+
+        expect(Turbo::StreamsChannel).to have_received(:broadcast_refresh_later_to).with(*list_stream, any_args).at_least(:once)
+      end
+
+      it 'refresh when an entry is deleted' do
+        Entry.find(entry.id).destroy
+
+        expect(Turbo::StreamsChannel).to have_received(:broadcast_refresh_later_to).with(*list_stream, any_args)
+      end
+
+      it 'are left alone when an entry only changes what its card shows' do
+        Entry.find(entry.id).update!(title: 'A new title')
+
+        expect(Turbo::StreamsChannel).not_to have_received(:broadcast_refresh_later_to).with(*list_stream, any_args)
+      end
+    end
   end
 
   describe 'captions' do

@@ -1,4 +1,5 @@
 <% turbo_refreshes_with method: :morph, scroll: :preserve %>
+<%= turbo_stream_from(*Entry.list_stream_for(@photoblog)) %>
 <% cache [@photoblog, @page, queue_clock] do %>
   <div class="level is-mobile">
     <div class="level-left">

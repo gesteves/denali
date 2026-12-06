@@ -43,6 +43,9 @@ class Entry < ApplicationRecord
   # The admin's entry cards subscribe to their entry and refresh as the photo jobs fill it in. Each
   # job's save touches the entry, which counts as an update; the refreshes are debounced.
   broadcasts_refreshes
+  # The admin's list pages also subscribe to the blog's entries, which tell them when an entry
+  # joins, leaves or moves within one, since they have no card for an entry that's new to them.
+  after_commit :broadcast_list_refresh, if: :changed_lists?
 
   acts_as_taggable_on :tags, :equipment, :locations, :styles
   acts_as_list scope: :blog
@@ -1068,6 +1071,14 @@ class Entry < ApplicationRecord
     network == 'Bluesky' ? Bluesky.valid_post_length?(caption) : caption.length <= CAPTION_LIMITS.fetch(network)
   end
 
+  # The stream the admin's list pages subscribe to, for entries joining, leaving or moving within
+  # them.
+  #
+  # @return [Array]
+  def self.list_stream_for(blog)
+    [blog, :entries]
+  end
+
   # Records whether each network's caption fits, which the admin flags and the random shares
   # filter on. Without callbacks: it's a cache of the captions, not an edit. It still moves
   # updated_at, on this entry and on the blog the admin's list pages are cached on, and refreshes
@@ -1103,6 +1114,18 @@ class Entry < ApplicationRecord
   end
 
   private
+
+  # @return [void]
+  def broadcast_list_refresh
+    broadcast_refresh_later_to(*Entry.list_stream_for(blog))
+  end
+
+  # A new or deleted entry, or one that changed list or place in one.
+  #
+  # @return [Boolean]
+  def changed_lists?
+    previously_new_record? || destroyed? || saved_change_to_status? || saved_change_to_position?
+  end
 
   # Hashtags and topics are picked at random from the matching customizations,
   # but seeded by the entry, so every caption built for it picks the same ones.

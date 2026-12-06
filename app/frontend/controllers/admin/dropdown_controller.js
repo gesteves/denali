@@ -13,6 +13,23 @@ export default class extends Controller {
     if (this.isHoverable) {
       this.element.classList.add('is-hoverable');
     }
+    this.onBeforeMorphAttribute = (event) => this.keepClasses(event);
+    this.element.addEventListener('turbo:before-morph-attribute', this.onBeforeMorphAttribute);
+  }
+
+  disconnect () {
+    this.element.removeEventListener('turbo:before-morph-attribute', this.onBeforeMorphAttribute);
+  }
+
+  /**
+   * Keeps the classes this controller manages (is-hoverable, is-active) when a Turbo page refresh
+   * morphs the dropdown: the server's markup has neither, and the controller isn't reconnected.
+   * @param {CustomEvent} event turbo:before-morph-attribute, which bubbles up from descendants too.
+   */
+  keepClasses (event) {
+    if (event.target === this.element && event.detail?.attributeName === 'class') {
+      event.preventDefault();
+    }
   }
 
   /**

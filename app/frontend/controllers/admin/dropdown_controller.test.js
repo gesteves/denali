@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Application } from '@hotwired/stimulus';
+import { morphElements } from '@hotwired/turbo';
 
 // Mock the utils module before importing the controller
 const mockSupportsHover = vi.fn(() => false);
@@ -59,6 +60,55 @@ describe('DropdownController', () => {
         // Default mock returns false
         expect(controller.isHoverable).toBe(false);
       });
+    });
+  });
+
+  // A Turbo page refresh morphs the dropdown to the server's markup, which has neither of the
+  // classes the controller manages, without reconnecting it.
+  describe('morphing', () => {
+    function beforeMorphAttribute (target, attributeName) {
+      const event = new CustomEvent('turbo:before-morph-attribute', {
+        bubbles: true,
+        cancelable: true,
+        detail: { attributeName, mutationType: 'update' }
+      });
+      target.dispatchEvent(event);
+      return event;
+    }
+
+    beforeEach(() => {
+      mockSupportsHover.mockReturnValue(true);
+      startApplication();
+    });
+
+    it('keeps its classes', () => {
+      expect(beforeMorphAttribute(element, 'class').defaultPrevented).toBe(true);
+    });
+
+    it('lets its other attributes change', () => {
+      expect(beforeMorphAttribute(element, 'title').defaultPrevented).toBe(false);
+    });
+
+    it('lets the classes inside it change', () => {
+      const trigger = element.querySelector('[data-dropdown-target="trigger"]');
+      expect(beforeMorphAttribute(trigger, 'class').defaultPrevented).toBe(false);
+    });
+
+    it("keeps them through Turbo's own morph", () => {
+      const fromServer = element.cloneNode(true);
+      fromServer.className = 'dropdown';
+      element.classList.add('is-active');
+
+      morphElements(element, fromServer);
+
+      expect(element.classList.contains('is-hoverable')).toBe(true);
+      expect(element.classList.contains('is-active')).toBe(true);
+    });
+
+    it('stops listening once disconnected', () => {
+      getController().disconnect();
+
+      expect(beforeMorphAttribute(element, 'class').defaultPrevented).toBe(false);
     });
   });
 
