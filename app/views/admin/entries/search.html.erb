@@ -1,3 +1,4 @@
+<% turbo_refreshes_with method: :morph, scroll: :preserve %>
 <% if @query.present? %>
   <% cache [@photoblog, @query, @page, queue_clock] do %>
     <h1 class="title is-size-5-mobile">Search results for “<%= @query %>”</h1>

@@ -31,7 +31,8 @@ class AdminController < ApplicationController
     # Photos are served from the public domain's image transformations, and the
     # map's tiles from Mapbox.
     policy.img_src     :self, :data, :blob, :https
-    policy.connect_src :self, 'https://*.mapbox.com', 'https://ka-p.fontawesome.com'
+    # The Action Cable websocket, for the live page refreshes, is the last one.
+    policy.connect_src :self, 'https://*.mapbox.com', 'https://ka-p.fontawesome.com', cable_websocket_source
     policy.worker_src  :self, :blob
   end
   content_security_policy_report_only
@@ -54,5 +55,12 @@ class AdminController < ApplicationController
 
   def set_referrer_policy
     response.headers['Referrer-Policy'] = 'same-origin'
+  end
+
+  private
+
+  # The admin's own host over ws(s), which not every browser counts as 'self'.
+  def cable_websocket_source
+    "#{request.ssl? ? 'wss' : 'ws'}://#{request.host_with_port}"
   end
 end

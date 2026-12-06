@@ -1,3 +1,5 @@
+<%# Background jobs refresh the page as they change the entry (Entry.broadcasts_refreshes). %>
+<%= turbo_stream_from entry %>
 <% cache admin_entry_cache_key(entry) do %>
   <div class="card">
     <%= render partial: 'entry_image', object: entry, as: :entry %>

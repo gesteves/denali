@@ -24,6 +24,29 @@ RSpec.describe "Admin::Entries", type: :request do
     end
   end
 
+  # Background jobs refresh the pages that show entry cards as they change the entries.
+  describe "live refreshes" do
+    it "subscribes the entry's page to its stream and morphs on refresh" do
+      get admin_entry_path(entry)
+
+      expect(response.body).to include('<turbo-cable-stream-source')
+      expect(response.body).to include(Turbo::StreamsChannel.signed_stream_name(entry))
+      expect(response.body).to include('<meta name="turbo-refresh-method" content="morph">')
+      expect(response.body).to include('<meta name="turbo-refresh-scroll" content="preserve">')
+      expect(response.body).to include('<meta name="action-cable-url"')
+    end
+
+    it "subscribes a list page to each entry on it" do
+      draft = create(:entry, :draft, :with_photo, blog: blog, user: user)
+      draft.photos.each { |p| attach_image_to_photo(p) }
+
+      get drafts_admin_entries_path
+
+      expect(response.body).to include(Turbo::StreamsChannel.signed_stream_name(draft))
+      expect(response.body).to include('<meta name="turbo-refresh-method" content="morph">')
+    end
+  end
+
   describe "post-action redirect" do
     it "returns to a same-host referer" do
       get admin_entry_path(entry), headers: { 'Referer' => 'http://www.example.com/admin/entries/drafts' }

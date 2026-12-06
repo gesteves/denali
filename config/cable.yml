@@ -1,0 +1,17 @@
+# Broadcasts come from Sidekiq as well as the web process, so every environment
+# that serves pages shares them through Redis (Sidekiq's, since pub/sub keeps
+# nothing in memory and its noeviction policy doesn't matter here).
+development:
+  adapter: redis
+  url: <%= ENV.fetch("REDIS_URL", "redis://localhost:6379/0") %>
+  channel_prefix: denali_development
+
+test:
+  adapter: test
+
+production:
+  adapter: redis
+  url: <%= ENV["REDIS_URL"] %>
+  ssl_params:
+    verify_mode: <%= OpenSSL::SSL::VERIFY_NONE %>
+  channel_prefix: denali_production

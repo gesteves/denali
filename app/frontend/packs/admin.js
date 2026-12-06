@@ -1,5 +1,7 @@
 import { Application } from '@hotwired/stimulus';
 import * as Turbo from '@hotwired/turbo';
+// Registers <turbo-cable-stream-source>, which turbo_stream_from renders, over Action Cable.
+import '@hotwired/turbo-rails';
 
 // Admin controllers
 import AltTextReviewController from '../controllers/admin/alt_text_review_controller';
