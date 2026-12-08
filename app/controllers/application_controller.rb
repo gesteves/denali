@@ -59,6 +59,13 @@ class ApplicationController < ActionController::Base
     end
   end
 
+  # A query-string parameter as a string, or nil when it arrived as a hash or an
+  # array (`?q[a]=b`), which the code downstream can't treat as text.
+  def string_param(name)
+    value = params[name]
+    value if value.is_a?(String)
+  end
+
   def domain_redirect
     # Prevent people from bypassing the CDN and hitting the app server directly.
     if Rails.env.production? && ENV['CDN_ORIGIN_PROTECTION'].present? && !behind_cdn?

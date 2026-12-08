@@ -28,7 +28,10 @@ class Claude
     if response.success?
       response.parsed_response
     else
-      raise "Claude API request failed with status code #{response.code}: #{response.parsed_response['error']['message']}"
+      # Errors from a proxy or an outage aren't always the API's JSON.
+      parsed = response.parsed_response
+      message = parsed.is_a?(Hash) ? parsed.dig('error', 'message') : nil
+      raise "Claude API request failed with status code #{response.code}: #{message || response.body.to_s.truncate(200)}"
     end
   end
 end

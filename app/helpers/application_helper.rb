@@ -39,8 +39,14 @@ module ApplicationHelper
     render partial: "partials/svg/#{icon.to_s}", locals: { class_name: "#{class_name} #{class_name}--#{icon}".strip, aria_hidden: aria_hidden }
   end
 
+  # The exact query, digested. The cached fragments show the query as typed, so
+  # two queries may only share a fragment if they're the same string.
+  def search_query_cache_key(query)
+    Digest::SHA256.hexdigest(query.to_s)
+  end
+
   def css_placeholder_background(photo)
-    svg_uri = photo.blurhash_svg_data_uri
+    svg_uri = photo&.blurhash_svg_data_uri
     if svg_uri.present?
       "--placeholder:url('#{svg_uri}');"
     else

@@ -1,7 +1,8 @@
-<% if entry.photos.first.camera.present? || entry.show_location? %>
+<% photo = entry.photos.first %>
+<% if photo.present? && (photo.camera.present? || entry.show_location?) %>
   <hr>
   <p>
-    <%= render partial: 'entries/feed/exif', formats: :html, object: entry.photos.first, as: :photo if entry.photos.first.camera.present? %>
-    <%= render partial: 'entries/feed/location', formats: :html, object: entry.photos.first, as: :photo if entry.show_location? %>
+    <%= render partial: 'entries/feed/exif', formats: :html, object: photo, as: :photo if photo.camera.present? %>
+    <%= render partial: 'entries/feed/location', formats: :html, object: photo, as: :photo if entry.show_location? %>
   </p>
 <% end %>

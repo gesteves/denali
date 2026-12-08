@@ -141,10 +141,11 @@ class Admin::EntriesController < AdminController
     @page_title = 'New entry'
 
     if ActiveModel::Type::Boolean.new.cast(params[:continue].presence)
-      previous_entry = @photoblog.entries.order('created_at DESC').first
-      @entry.title = previous_entry.title
-      @entry.slug = previous_entry.slug
-      @entry.tag_list = previous_entry.tag_list
+      if previous_entry = @photoblog.entries.order('created_at DESC').first
+        @entry.title = previous_entry.title
+        @entry.slug = previous_entry.slug
+        @entry.tag_list = previous_entry.tag_list
+      end
     end
   end
 
@@ -154,7 +155,7 @@ class Admin::EntriesController < AdminController
     @page = (params[:page] || 1).to_i
     @count = 10
     raise ActiveRecord::RecordNotFound unless Entry.search_page_in_range?(@page, @count)
-    @query = params[:q]
+    @query = string_param(:q)
     @page_title = "Search"
 
     if @query.present?

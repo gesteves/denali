@@ -78,6 +78,9 @@ class Photo < ApplicationRecord
 
   def calculate_crop(opts)
     return opts[:crop] if opts[:crop].present?
+    # Until the image has been analyzed there are no dimensions to work a crop
+    # out from, so the URL goes out uncropped rather than raising.
+    return unless has_dimensions?
     if crop = self.crop(opts[:aspect_ratio])&.to_rect
       crop
     elsif opts[:aspect_ratio].present?

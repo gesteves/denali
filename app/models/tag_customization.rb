@@ -47,8 +47,12 @@ class TagCustomization < ApplicationRecord
     self.flickr_groups_to_a.map { |g| g.split('/').last }
   end
 
+  # A customization left without tags (deleting a tag in the admin removes its
+  # taggings) matches nothing. `all?` on an empty list is true, which applied
+  # its hashtags and Flickr groups to every entry.
   def matches_tags?(tags)
-    self.tags.all? { |t| tags.include? t }
+    own_tags = self.tags
+    own_tags.present? && own_tags.all? { |t| tags.include? t }
   end
 
   def cleanup_flickr_albums

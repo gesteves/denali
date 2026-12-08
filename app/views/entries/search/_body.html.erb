@@ -1,4 +1,4 @@
-<% cache [@photoblog, @query.parameterize, @page, @count, @suggested_tags&.map(&:id)] do %>
+<% cache [@photoblog, search_query_cache_key(@query), @page, @count, @suggested_tags&.map(&:id)] do %>
   <%= render partial: 'entries/search/search_form' %>
 
   <% if @entries.present? %>

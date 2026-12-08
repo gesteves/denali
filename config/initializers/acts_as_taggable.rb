@@ -1,6 +1,15 @@
 ActsAsTaggableOn.remove_unused_tags = true
 ActsAsTaggableOn::Tag.class_eval do
-  before_save { |tag| tag.slug = name.parameterize if name_changed? }
+  before_save { |tag| tag.slug = ActsAsTaggableOn::Tag.slug_for(name) if name_changed? }
+
+  # `parameterize` drops everything outside Latin script, leaving names like
+  # "東京" or "🌋" with a blank slug that no tag URL can be built from. Those keep
+  # their letters and digits instead, and names with neither get a digest.
+  def self.slug_for(name)
+    name.parameterize.presence ||
+      name.unicode_normalize(:nfc).downcase.gsub(/[^\p{L}\p{M}\p{N}]+/, '-').gsub(/\A-+|-+\z/, '').presence ||
+      "tag-#{Digest::SHA256.hexdigest(name)[0, 12]}"
+  end
 
   def to_param
     slug

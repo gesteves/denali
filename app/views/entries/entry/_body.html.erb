@@ -12,7 +12,7 @@
     <aside class="section section--border-thin">
       <%= render partial: 'entries/entry/date', object: entry, as: :entry %>
       <%= render partial: 'entries/entry/exif', object: @photos.first, as: :photo if entry.is_single_photo? %>
-      <%= render partial: 'entries/entry/location', object: entry, as: :entry, locals: { photo: @photos&.first } if entry.show_location? %>
+      <%= render partial: 'entries/entry/location', object: entry, as: :entry, locals: { photo: @photos&.first } if entry.show_location? && @photos.present? %>
       <%= render partial: 'entries/entry/tags', object: entry.combined_tags, as: :tags %>
     </aside>
   </article>
