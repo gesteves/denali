@@ -65,7 +65,7 @@ RSpec.describe "Admin::TagCustomizations", type: :request do
       post admin_tag_customizations_path, params: {
         tag_customization: { tag_list: '' }
       }
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
   end
 
@@ -106,7 +106,7 @@ RSpec.describe "Admin::TagCustomizations", type: :request do
       patch admin_tag_customization_path(tag_customization), params: {
         tag_customization: { tag_list: '' }
       }
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
   end
 

@@ -101,11 +101,6 @@ class Blog < ApplicationRecord
     placeholder&.attached? && placeholder&.analyzed? && placeholder&.identified?
   end
 
-  def placeholder_aspect_ratio
-    return 0 if !placeholder_processed?
-    (placeholder.metadata[:height].to_f/placeholder.metadata[:width].to_f).floor(2)
-  end
-
   def placeholder_height_from_aspect_ratio(aspect_ratio)
     return nil if placeholder.metadata[:width].blank?
     ar = aspect_ratio.split(':').map(&:to_f)

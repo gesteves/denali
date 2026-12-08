@@ -8,7 +8,8 @@ RSpec.describe PublishSchedule, type: :model do
   describe 'validations' do
     subject { create(:publish_schedule) }
 
-    it { should validate_uniqueness_of(:hour) }
+    it { should validate_uniqueness_of(:hour).scoped_to(:blog_id) }
+    it { should validate_inclusion_of(:hour).in_range(0..23) }
   end
 
   describe 'factory' do

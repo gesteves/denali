@@ -44,7 +44,7 @@ RSpec.describe "Admin::Cameras", type: :request do
       patch admin_camera_path(camera), params: {
         camera: { display_name: '' }
       }
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
   end
 end

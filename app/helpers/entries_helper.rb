@@ -19,10 +19,6 @@ module EntriesHelper
     tag.join('/')
   end
 
-  def entry_photo_widths(photo, key)
-    PHOTOS[key]['srcset'].uniq.sort.reject { |width| width > photo.width }
-  end
-
   # Generates a paragraph with camera, lens, and film details
   def feed_camera_details(photo)
     return if photo.camera.blank?

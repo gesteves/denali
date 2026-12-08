@@ -15,7 +15,7 @@ class Admin::LensesController < AdminController
       else
         format.html {
           flash[:warning] = 'Your changes couldn’t be saved…'
-          render :edit, status: :unprocessable_entity
+          render :edit, status: :unprocessable_content
         }
       end
     end

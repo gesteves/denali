@@ -57,7 +57,7 @@ RSpec.describe "Admin::Blogs", type: :request do
     it "refuses a Bluesky reply audience that doesn't exist" do
       patch admin_blog_path(blog), params: { blog: { bluesky_reply_audience: 'bots' } }
 
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
       expect(blog.reload.bluesky_reply_audience).to eq('everyone')
     end
 
@@ -70,7 +70,7 @@ RSpec.describe "Admin::Blogs", type: :request do
       allow(Blog).to receive(:first).and_return(blog)
       allow(blog).to receive(:update).and_return(false)
       patch admin_blog_path(blog), params: { blog: { name: '' } }
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it "purges cached pages, which render the blog's settings" do

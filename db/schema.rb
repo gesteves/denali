@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_07_175337) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_08_020000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -51,7 +51,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_07_175337) do
     t.boolean "show_related_entries", default: true
     t.text "header_logo_svg"
     t.text "additional_meta_tags"
-    t.integer "publish_schedules_count"
+    t.integer "publish_schedules_count", default: 0, null: false
     t.string "time_zone", default: "UTC"
     t.text "meta_description"
     t.text "analytics_head"
@@ -254,7 +254,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_07_175337) do
     t.bigint "blog_id"
     t.datetime "created_at", precision: nil, null: false
     t.datetime "updated_at", precision: nil, null: false
+    t.index ["blog_id", "hour"], name: "index_publish_schedules_on_blog_id_and_hour", unique: true
     t.index ["blog_id"], name: "index_publish_schedules_on_blog_id"
+    t.check_constraint "hour >= 0 AND hour <= 23", name: "publish_schedules_hour_range"
   end
 
   create_table "push_subscriptions", force: :cascade do |t|
@@ -355,6 +357,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_07_175337) do
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "blogs", "social_accounts", column: "standard_site_social_account_id", on_delete: :nullify
   add_foreign_key "crops", "photos"
   add_foreign_key "entries", "blogs"
   add_foreign_key "entries", "users"
@@ -364,7 +367,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_07_175337) do
   add_foreign_key "photos", "entries"
   add_foreign_key "photos", "films"
   add_foreign_key "photos", "lenses"
+  add_foreign_key "photos", "parks", on_delete: :nullify
+  add_foreign_key "publish_schedules", "blogs"
   add_foreign_key "push_subscriptions", "blogs"
   add_foreign_key "social_accounts", "users"
+  add_foreign_key "tag_customizations", "blogs"
   add_foreign_key "webhooks", "blogs"
 end

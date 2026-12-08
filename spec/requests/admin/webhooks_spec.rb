@@ -55,7 +55,7 @@ RSpec.describe "Admin::Webhooks", type: :request do
       post admin_webhooks_path, params: {
         webhook: { url: '' }
       }
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
       expect(flash[:warning]).to be_present
     end
   end
@@ -90,7 +90,7 @@ RSpec.describe "Admin::Webhooks", type: :request do
       patch admin_webhook_path(webhook), params: {
         webhook: { url: '' }
       }
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
   end
 

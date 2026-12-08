@@ -43,8 +43,9 @@ Rails.application.configure do
   # Set default URL options for ActiveStorage
   Rails.application.routes.default_url_options = { host: 'localhost', port: 3000 }
 
-  # Print deprecation notices to the stderr.
-  config.active_support.deprecation = :stderr
+  # Raise on deprecations: the gems are bumped every week, and a notice on stderr goes unread
+  # until the release that removes what it warned about.
+  config.active_support.deprecation = :raise
 
   # Raises error for missing translations.
   # config.i18n.raise_on_missing_translations = true
