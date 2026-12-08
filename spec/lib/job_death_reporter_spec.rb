@@ -21,4 +21,15 @@ RSpec.describe JobDeathReporter do
 
     described_class.call(job.merge('discarded_at' => 1), MetaCaptionTooLongError.new('too long'))
   end
+
+  it "says nothing about a job dropped because its record was deleted" do
+    error = begin
+      Photo.find(999_999)
+    rescue ActiveRecord::RecordNotFound => e
+      e
+    end
+    expect(Bugsnag).not_to receive(:notify)
+
+    described_class.call({ 'class' => 'BlurhashJob', 'jid' => 'abc', 'args' => [999_999], 'discarded_at' => 1 }, error)
+  end
 end

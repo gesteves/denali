@@ -53,6 +53,9 @@ Rails.application.configure do
     }
   end
 
+  # What jobs keep between attempts goes to Sidekiq's Redis, which doesn't evict. See JobState.
+  config.x.job_state_redis_url = ENV["REDIS_URL"]
+
   # Only the admin, which Fly serves directly, opens Action Cable connections.
   config.action_cable.allowed_request_origins = ["https://#{ENV['DOMAIN_ADMIN']}"]
 

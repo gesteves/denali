@@ -13,7 +13,25 @@ class ApplicationJob
   # how ThreadsJob once lost the unprocessed-photo backoff.
   def self.inherited(subclass)
     super
-    subclass.sidekiq_retry_in { |count, exception| subclass.retry_delay(count, exception) }
+    subclass.sidekiq_retry_in do |count, exception, job|
+      subclass.record_gone?(exception, job) ? :discard : subclass.retry_delay(count, exception)
+    end
+  end
+
+  # Whether the job failed because the record it was enqueued for has been deleted since: a
+  # `find` that came up empty for the job's first argument. Trying again for three weeks won't
+  # bring the record back, so these are dropped (and JobDeathReporter doesn't report them).
+  #
+  # Only that case. A lookup of anything else that fails, or a `find_by!`, is retried as usual.
+  #
+  # @param exception [Exception] what made this attempt fail.
+  # @param job [Hash, nil] the Sidekiq job payload.
+  # @return [Boolean]
+  def self.record_gone?(exception, job)
+    return false unless exception.is_a?(ActiveRecord::RecordNotFound) && exception.id.present?
+
+    first_argument = Array(job && job['args']).first
+    first_argument.present? && exception.id.to_s == first_argument.to_s
   end
 
   # Enqueues the job once per window for the same arguments, on the trailing edge, so a burst of

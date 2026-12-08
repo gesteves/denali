@@ -19,6 +19,10 @@ class Entry < ApplicationRecord
   # not the caption.
   CAPTION_LIMITS = { 'Mastodon' => 500, 'Instagram' => 2200, 'Threads' => 500 }.freeze
 
+  # How long to give the photo jobs (EXIF, geocoding, tagging) to finish with a new upload before
+  # anything that depends on what they fill in goes out. See share_delay.
+  PHOTO_PROCESSING_TIME = 2.minutes
+
   validates :title, presence: true
   validates :status, inclusion: { in: STATUSES }
 
@@ -420,7 +424,20 @@ class Entry < ApplicationRecord
     self.status == 'published'
   end
 
+  # Publishes the entry, once. The hourly PublishJob and the admin's button can reach the same
+  # queued entry at the same moment; without the lock both saves changed the status, and each
+  # one's commit sent every share, webhook and notification. Whoever gets the lock second finds
+  # the entry already published and leaves it alone.
+  #
+  # @return [Boolean] whether the entry is published.
   def publish
+    # A lock reloads the row, which an unsaved record can't do and unsaved changes wouldn't survive.
+    return publish_now if new_record? || has_changes_to_save?
+
+    with_lock { is_published? || publish_now }
+  end
+
+  def publish_now
     self.status = 'published'
     self.save
   end
@@ -468,7 +485,14 @@ class Entry < ApplicationRecord
     end
   end
 
-  def related(count: 12)
+  # Raised by `related` when asked to, in place of the nil it otherwise returns for a failed search.
+  class RelatedEntriesUnavailable < StandardError; end
+
+  # @param count [Integer]
+  # @param raise_on_error [Boolean] raise RelatedEntriesUnavailable when the search fails, so a
+  #   caller that caches the result can tell "couldn't ask" from "there are none".
+  # @return [Array<Entry>, nil] nil when the search failed.
+  def related(count: 12, raise_on_error: false)
     begin
       results = Entry.search(related_query(count))
       # Preserve Elasticsearch score order by fetching IDs first, then reordering
@@ -477,6 +501,7 @@ class Entry < ApplicationRecord
       hit_ids.map { |id| records_by_id[id] }.compact
     rescue => e
       logger.error "Fetching related entries failed with the following error: #{e}"
+      raise RelatedEntriesUnavailable, e.message if raise_on_error
       nil
     end
   end
@@ -548,17 +573,38 @@ class Entry < ApplicationRecord
     OpenGraphJob.perform_async(self.id)
     # No captions: the jobs build them when they run, after the tags and EXIF data
     # that are filled in once the entry is saved.
-    MastodonJob.perform_async(self.id, nil) if self.post_to_mastodon
-    BlueskyJob.perform_async(self.id, nil, nil, nil, Bluesky.new_tid) if self.post_to_bluesky
-    InstagramJob.perform_async(self.id, nil) if self.post_to_instagram
-    ThreadsJob.perform_async(self.id, nil) if self.post_to_threads
+    delay = share_delay
+    enqueue_share(MastodonJob, delay, self.id, nil) if self.post_to_mastodon
+    # The record key is also the feed's sort key, so a delayed share takes the key of the moment
+    # it will actually go out.
+    enqueue_share(BlueskyJob, delay, self.id, nil, nil, nil, delay ? Bluesky.new_tid(at: delay.from_now) : Bluesky.new_tid) if self.post_to_bluesky
+    enqueue_share(InstagramJob, delay, self.id, nil) if self.post_to_instagram
+    enqueue_share(ThreadsJob, delay, self.id, nil) if self.post_to_threads
     Webhook.deliver_all(self)
     PushSubscription.deliver_all(self)
-    self.send_photos_to_flickr if self.post_to_flickr
+    self.send_photos_to_flickr(delay) if self.post_to_flickr
   end
 
-  def send_photos_to_flickr
-    self.photos.each { |p| FlickrJob.perform_async(p.id) }
+  def send_photos_to_flickr(delay = nil)
+    self.photos.each { |p| enqueue_share(FlickrJob, delay, p.id) }
+  end
+
+  # How long the shares of a newly published entry should wait, or nil to go out now.
+  #
+  # The share jobs only wait for the photos' dimensions. The camera, the place and the tags that
+  # come from them are filled in by a chain of other jobs (EXIF, then geocoding, then the tags),
+  # which nothing orders against the shares. An entry from the queue was uploaded long before it's
+  # published, so they're done. One published straight from the form isn't, and its shares went
+  # out without the camera line, the location or the hashtags its location tags bring. Those wait
+  # a couple of minutes for the photo jobs.
+  #
+  # @return [ActiveSupport::Duration, nil]
+  def share_delay
+    PHOTO_PROCESSING_TIME if self.photos.any? { |photo| photo.created_at > PHOTO_PROCESSING_TIME.ago }
+  end
+
+  def enqueue_share(job, delay, *args)
+    delay ? job.perform_in(delay, *args) : job.perform_async(*args)
   end
 
   def combined_tags
@@ -1068,7 +1114,11 @@ class Entry < ApplicationRecord
   # @return [Boolean] whether the caption fits within what the network accepts.
   def valid_caption_for?(network)
     caption = caption_for(network)
-    network == 'Bluesky' ? Bluesky.valid_post_length?(caption) : caption.length <= CAPTION_LIMITS.fetch(network)
+    case network
+    when 'Bluesky' then Bluesky.valid_post_length?(caption)
+    when 'Mastodon' then Mastodon.status_length(caption) <= CAPTION_LIMITS.fetch(network)
+    else caption.length <= CAPTION_LIMITS.fetch(network)
+    end
   end
 
   # The stream the admin's list pages subscribe to, for entries joining, leaving or moving within

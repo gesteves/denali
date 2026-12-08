@@ -9,7 +9,7 @@
 #   attempt that finds Meta still processing raises MetaContainerPendingError, and retry_delay
 #   brings the job back a few seconds later.
 # - What each attempt made is kept between attempts, keyed by the job's jid (which Sidekiq's
-#   retries keep), so a retry carries on where the last attempt stopped. It used to make new
+#   retries keep) in JobState, so a retry carries on where the last attempt stopped. It used to make new
 #   containers, so an attempt that failed after publishing posted the photo a second time.
 class MetaShareJob < ShareJob
   # How long a share's progress is kept: longer than ShareJob retries for.
@@ -162,7 +162,7 @@ class MetaShareJob < ShareJob
   end
 
   def read_state
-    (state_key && Rails.cache.read(state_key)) || {}
+    (state_key && JobState.read(state_key)) || {}
   end
 
   def save_state(changes)
@@ -173,9 +173,9 @@ class MetaShareJob < ShareJob
   def write_state
     return unless state_key
     # Without its progress, the next attempt would make new containers again, every few seconds.
-    # Failing like any other error backs off instead, and Bugsnag hears that the cache is down.
-    return if Rails.cache.write(state_key, @state, expires_in: STATE_TTL)
+    # Failing like any other error backs off instead, and Bugsnag hears that the store is down.
+    return if JobState.write(state_key, @state, expires_in: STATE_TTL)
 
-    raise "Couldn't keep #{network} share progress in the cache"
+    raise "Couldn't keep #{network} share progress"
   end
 end

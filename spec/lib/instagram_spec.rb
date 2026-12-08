@@ -141,7 +141,7 @@ RSpec.describe Instagram do
     end
   end
 
-  describe '#post_story' do
+  describe '#create_story_container' do
     let(:photo_url) { 'https://example.com/story.jpg' }
     let(:story_container_id) { 'story_123' }
     let(:ig_account_id) { social_account.uid }
@@ -161,13 +161,13 @@ RSpec.describe Instagram do
         .to_return(status: 200, body: { id: 'published_story_123' }.to_json)
     end
 
-    it 'creates and publishes a story' do
-      response = instagram.post_story(photo_url: photo_url)
-      expect(response['id']).to eq('published_story_123')
+    it 'creates the container without waiting for it or publishing it' do
+      expect(instagram.create_story_container(photo_url: photo_url)).to eq(story_container_id)
+      expect(WebMock).not_to have_requested(:post, publish_endpoint)
     end
 
     it 'sends STORIES media type' do
-      instagram.post_story(photo_url: photo_url)
+      instagram.create_story_container(photo_url: photo_url)
       expect(WebMock).to have_requested(:post, media_endpoint)
         .with(body: hash_including('media_type' => 'STORIES'))
     end

@@ -109,6 +109,15 @@ RSpec.describe Blog, type: :model do
           expect(blog.time_to_publish_queued_entry?).to be true
         end
       end
+
+      # The clocks went back at 2 AM on November 3, 2019, so 1 AM came around twice.
+      it 'is only true the first time through an hour the clocks repeat' do
+        blog.publish_schedules.create!(hour: 1)
+        first_one_am = Time.utc(2019, 11, 3, 5, 0, 0)
+
+        travel_to(first_one_am) { expect(blog.time_to_publish_queued_entry?).to be true }
+        travel_to(first_one_am + 1.hour) { expect(blog.time_to_publish_queued_entry?).to be false }
+      end
     end
 
     describe '#publish_queued_entry!' do
