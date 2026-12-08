@@ -104,6 +104,18 @@ RSpec.describe "Admin::Tags", type: :request do
       expect(entry.tag_list).to include('NewTag')
     end
 
+    # The tag list isn't one of the entry's columns, so the save alone leaves
+    # updated_at (and every cache keyed on it) where it was.
+    it "moves the entries' and the blog's updated_at so their caches expire" do
+      entry.update_columns(updated_at: 1.day.ago)
+      blog.update_columns(updated_at: 1.day.ago)
+
+      post add_admin_tag_path(id: tag.id), params: { tags: 'NewTag' }
+
+      expect(entry.reload.updated_at).to be > 1.minute.ago
+      expect(blog.reload.updated_at).to be > 1.minute.ago
+    end
+
     it "redirects to tags index" do
       post add_admin_tag_path(id: tag.id), params: { tags: 'AnotherTag' }
       expect(response).to redirect_to(admin_tags_path)

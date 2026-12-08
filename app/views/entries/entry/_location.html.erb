@@ -1,6 +1,7 @@
 <% photo = local_assigns[:photo] || entry.photos.first %>
+<%# An entry without photos has no location to show. %>
 <% cache photo do %>
-  <% if photo.formatted_location.present? || photo.territories.present? %>
+  <% if photo.present? && (photo.formatted_location.present? || photo.territories.present?) %>
     <div class="entry__meta-item">
       <h3 class="sr-only" id="location">Location</h3>
       <%= inline_svg :map_location_dot_light_full, class_name: 'entry__meta-icon' %>

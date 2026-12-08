@@ -271,4 +271,81 @@ RSpec.describe "Entries", type: :request do
       expect(response).to redirect_to(tag_feed_url(format: 'atom', page: nil, tag: 'washington'))
     end
   end
+
+  describe "edge cases" do
+    # Text entries are allowed: the form doesn't require a photo.
+    it "renders a published entry that has no photos" do
+      entry = create(:entry, :published, blog: blog, user: user, show_location: true)
+
+      get entry.permalink_path
+
+      expect(response).to have_http_status(:success)
+    end
+
+    it "renders the preview of a draft that has no photos" do
+      entry = create(:entry, :draft, blog: blog, user: user, show_location: true, preview_hash: 'photoless_draft_hash')
+
+      get preview_entry_path(entry.preview_hash, entry.slug)
+
+      expect(response).to have_http_status(:success)
+    end
+
+    it "serves the index and the feed alongside an entry that has no photos" do
+      create(:entry, :published, blog: blog, user: user, show_location: true)
+      create(:entry, :published, :with_photo, blog: blog, user: user).photos.each { |p| attach_image_to_photo(p) }
+
+      get entries_path
+      expect(response).to have_http_status(:success)
+
+      get feed_path(format: 'atom')
+      expect(response).to have_http_status(:success)
+    end
+
+    # ActiveStorage analyzes the image after the entry is saved.
+    it "renders an entry whose photo has no dimensions yet" do
+      entry = create(:entry, :published, :with_photo, blog: blog, user: user)
+      entry.photos.each { |p| attach_image_to_photo(p) }
+      allow_any_instance_of(Photo).to receive(:width).and_return(nil)
+      allow_any_instance_of(Photo).to receive(:height).and_return(nil)
+
+      get entry.permalink_path
+
+      expect(response).to have_http_status(:success)
+    end
+
+    it "links a tag whose name has no Latin characters" do
+      entry = create(:entry, :published, :with_photo, blog: blog, user: user)
+      entry.photos.each { |p| attach_image_to_photo(p) }
+      entry.tag_list.add('東京')
+      entry.save!
+
+      get entry.permalink_path
+
+      expect(response).to have_http_status(:success)
+      expect(response.body).to include(tag_path('東京'))
+    end
+
+    # A database error used to be reported as a missing entry, and the CDN caches 404s.
+    it "doesn't turn a database error into a 404" do
+      entry = create(:entry, :published, :with_photo, blog: blog, user: user)
+      allow(Entry).to receive(:published).and_raise(ActiveRecord::ConnectionNotEstablished)
+
+      expect { get entry.permalink_path }.to raise_error(ActiveRecord::ConnectionNotEstablished)
+    end
+  end
+
+  describe "GET /search with unusual queries" do
+    before do
+      blog.update!(show_search: true)
+      allow_any_instance_of(Blog).to receive(:has_search?).and_return(true)
+    end
+
+    it "treats a query that isn't a string as no query" do
+      expect(Entry).not_to receive(:search_with_tag_suggestions)
+
+      get search_path, params: { q: { a: 'b' } }
+
+      expect(response).not_to have_http_status(:internal_server_error)
+    end
+  end
 end

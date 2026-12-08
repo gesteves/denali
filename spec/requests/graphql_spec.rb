@@ -701,4 +701,13 @@ RSpec.describe "GraphQL", type: :request do
       expect(result['errors'].first['message']).to eq("Internal server error")
     end
   end
+
+  describe "malformed variables" do
+    it "answers 400 when variables aren't valid JSON" do
+      post graphql_path, params: { query: '{ blog { name } }', variables: '{not json' }
+
+      expect(response).to have_http_status(:bad_request)
+      expect(JSON.parse(response.body)['errors'].first['message']).to eq('Variables must be a JSON object')
+    end
+  end
 end

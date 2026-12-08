@@ -11,7 +11,7 @@
       html_options: {
         class: 'placeholder',
         style: css_placeholder_background(photo),
-        title: photo.alt_text,
+        title: photo&.alt_text,
         id: admin_entry_image_id(entry, photo),
         'data-controller': 'placeholder',
         'data-action': 'load->placeholder#removeBackground turbo:morph-element->placeholder#removeBackground'

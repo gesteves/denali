@@ -95,6 +95,14 @@ RSpec.describe "Admin::Entries", type: :request do
       get drafts_admin_entries_path
       expect(response).to have_http_status(:success)
     end
+
+    it "renders a draft that has no photos" do
+      create(:entry, :draft, blog: blog, user: user)
+
+      get drafts_admin_entries_path
+
+      expect(response).to have_http_status(:success)
+    end
   end
 
   describe "GET /admin/entries/tagged/:tag" do
@@ -151,6 +159,21 @@ RSpec.describe "Admin::Entries", type: :request do
   describe "GET /admin/entries/new" do
     it "renders successfully" do
       get new_admin_entry_path
+      expect(response).to have_http_status(:success)
+    end
+
+    it "continues from the previous entry" do
+      get new_admin_entry_path(continue: true)
+
+      expect(response).to have_http_status(:success)
+      expect(response.body).to include(entry.title)
+    end
+
+    it "renders when asked to continue with no previous entry" do
+      blog.entries.destroy_all
+
+      get new_admin_entry_path(continue: true)
+
       expect(response).to have_http_status(:success)
     end
   end

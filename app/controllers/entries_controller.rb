@@ -94,7 +94,7 @@ class EntriesController < ApplicationController
     @page = (params[:page] || 1).to_i
     @count = @photoblog.posts_per_page
     raise ActiveRecord::RecordNotFound unless Entry.search_page_in_range?(@page, @count)
-    @query = params[:q]
+    @query = string_param(:q)
     @suggested_tags = []
     set_cache_tags(CacheTags::ENTRIES)
 

@@ -153,5 +153,15 @@ RSpec.describe TagCustomization, type: :model do
       tags = ActsAsTaggableOn::Tag.where(name: ['landscape', 'other'])
       expect(tag_customization.matches_tags?(tags)).to be false
     end
+
+    # Deleting a tag in the admin removes its taggings, which can leave a
+    # customization with none. It used to match every entry.
+    it 'returns false when the customization has lost all its tags' do
+      tag_customization.taggings.destroy_all
+      tags = ActsAsTaggableOn::Tag.where(name: ['landscape', 'nature'])
+
+      expect(tag_customization.reload.matches_tags?(tags)).to be false
+      expect(tag_customization.matches_tags?([])).to be false
+    end
   end
 end

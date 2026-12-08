@@ -1,5 +1,14 @@
 require 'mini_magick'
 class ColorDetectionJob < ApplicationJob
+  # How far a photo may be from its own grayscale version and still count as
+  # black and white, as a percentage of the full range. Real black and white
+  # photos compare at exactly 0; color ones start around 4.
+  DEFAULT_THRESHOLD = 1
+
+  # `compare` exits with 0 when the images match, 1 when they differ, and 2 when
+  # it couldn't compare them at all.
+  COMPARE_FAILED = 2
+
   def perform(photo_id)
     photo = Photo.find(photo_id)
     photo.ensure_analyzed!
@@ -19,21 +28,31 @@ class ColorDetectionJob < ApplicationJob
     original_image = MiniMagick::Image.open(photo.url(width: 300))
     grayscaled_image = MiniMagick::Image.open(photo.url(width: 300, grayscale: true))
 
-    # Calculate the mean error per pixel between the two images using the compare tool
+    threshold = ENV.fetch('MAE_THRESHOLD', DEFAULT_THRESHOLD).to_f
+    mean_absolute_error(original_image.path, grayscaled_image.path) * 100 <= threshold
+  end
+
+  # The mean absolute error between two images, from 0 (identical) to 1.
+  #
+  # `compare` reports the metric on stderr, as `8712.95 (0.132951)`, and exits
+  # with 1 whenever the images differ at all. MiniMagick treats any non-zero
+  # exit as a failure, so its error handling is turned off and the exit status
+  # is checked here instead.
+  def mean_absolute_error(path, other_path)
     compare_tool = MiniMagick::Tool.new("compare")
     compare_tool.metric('mae')
-    compare_tool << original_image.path
-    compare_tool << grayscaled_image.path
+    compare_tool << path
+    compare_tool << other_path
     compare_tool << 'null:'
-    compare_output, _ = compare_tool.call
 
-    # Extract the mean absolute error from the output
-    mean_error_per_pixel = compare_output.split(' ')[1].to_f
+    stderr, status = nil
+    compare_tool.call(errors: false, warnings: false) { |_stdout, err, exit_status| stderr, status = err, exit_status }
 
-    # Get the threshold from the environment variable or use a default value of 5
-    threshold = ENV.fetch('MAE_THRESHOLD', 5).to_f
+    normalized = stderr.to_s[/\(([\d.eE+-]+)\)/, 1]
+    if status.to_i >= COMPARE_FAILED || normalized.nil?
+      raise MiniMagick::Error, "compare failed with status #{status.inspect}: #{stderr}"
+    end
 
-    # Return true if the mean error per pixel is below the threshold
-    mean_error_per_pixel <= threshold
+    normalized.to_f
   end
 end

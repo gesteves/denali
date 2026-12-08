@@ -444,4 +444,23 @@ RSpec.describe Photo, type: :model do
       expect(StandardSiteJob.jobs).to be_empty
     end
   end
+
+  describe 'URLs before the image has been analyzed' do
+    let(:photo) { create(:entry, :published, :with_photo, blog: create(:blog), user: create(:user)).photos.first }
+
+    before do
+      attach_image_to_photo(photo)
+      allow(photo).to receive(:width).and_return(nil)
+      allow(photo).to receive(:height).and_return(nil)
+    end
+
+    it 'builds an uncropped URL instead of raising when an aspect ratio is asked for' do
+      expect(photo.url(width: 640, aspect_ratio: '1:1')).to include('width=640')
+      expect(photo.facebook_card_url).to include('width=1200')
+    end
+
+    it 'builds a URL when a width and height are asked for' do
+      expect(photo.url(width: 1200, height: 628)).to include('width=1200')
+    end
+  end
 end

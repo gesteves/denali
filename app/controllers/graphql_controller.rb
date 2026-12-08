@@ -18,6 +18,9 @@ class GraphqlController < ApplicationController
     }
     result = DenaliSchema.execute(query, variables: variables, context: context, operation_name: operation_name)
     render json: result
+  rescue JSON::ParserError, ArgumentError
+    # Malformed `variables` are the client's mistake, not a server error.
+    render json: { errors: [{ message: "Variables must be a JSON object" }] }, status: 400
   rescue StandardError => e
     if Rails.env.development?
       handle_error_in_development(e)

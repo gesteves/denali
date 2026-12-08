@@ -119,6 +119,19 @@ RSpec.describe Claude do
         }.to raise_error(RuntimeError, /Claude API request failed with status code 429/)
       end
     end
+
+    context 'when the error response is not JSON' do
+      before do
+        stub_request(:post, "#{Claude::ANTHROPIC_API_URL}/messages")
+          .to_return(status: 502, body: '<html>Bad Gateway</html>', headers: { 'Content-Type' => 'text/html' })
+      end
+
+      it 'raises an error that keeps the status code' do
+        expect {
+          claude.create_message(request_body)
+        }.to raise_error(RuntimeError, /status code 502: <html>Bad Gateway/)
+      end
+    end
   end
 
   describe 'ANTHROPIC_API_URL' do

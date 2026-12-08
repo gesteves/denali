@@ -399,7 +399,9 @@ class Entry < ApplicationRecord
     else
       raise ActiveRecord::RecordNotFound
     end
-  rescue StandardError
+  # Only a URL that doesn't route is a missing entry. Anything else (a database
+  # error, say) has to surface as an error rather than a 404 the CDN caches.
+  rescue ActionController::RoutingError
     raise ActiveRecord::RecordNotFound
   end
 
@@ -988,6 +990,10 @@ class Entry < ApplicationRecord
     with_lock do
       self.tag_list.add(new_tags, parse: true)
       self.tag_list.remove(self.equipment_list + self.location_list + ['Color', 'Black and White', 'Film', 'Mobile'])
+      # Changing the tag list doesn't change any of the entry's own columns, so
+      # without this the save leaves updated_at alone and every cache keyed on
+      # the entry (and on the blog it touches) keeps showing the old tags.
+      self.updated_at = Time.current
       self.save!
     end
     self.sync_standard_site_later
