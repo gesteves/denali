@@ -1,7 +1,21 @@
 module EntriesHelper
+  # A permanent Atom ID for an entry: its ID and the day it was published, neither of which
+  # changes. The IDs used to be built from the permalink (which has the slug in it) and the
+  # modified date, so feed readers took an edited entry for a new one.
+  def atom_entry_id(entry)
+    atom_tag("#{root_url}entries/#{entry.id}", entry.published_at.utc)
+  end
+
+  # A permanent Atom ID for a feed, dated from the day the blog was created rather than from its
+  # newest entry.
+  def atom_feed_id(url)
+    atom_tag(url, @photoblog.created_at.utc)
+  end
+
   def atom_tag(url, date)
     tag = url.gsub(/^http(s)?:\/\//, '').gsub('#', '/').split('/')
-    tag[0] = "tag:#{tag[0]},#{date.strftime('%Y-%m-%d')}:"
+    # The authority of a tag URI is a domain name, without a port.
+    tag[0] = "tag:#{tag[0].sub(/:\d+\z/, '')},#{date.strftime('%Y-%m-%d')}:"
     tag.join('/')
   end
 

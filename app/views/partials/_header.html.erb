@@ -1,15 +1,17 @@
-<% cache @photoblog do %>
+<%# The site's name is the page's heading everywhere but on an entry, where the entry's title is. %>
+<% site_name_tag = @entry.present? ? :div : :h1 %>
+<% cache [@photoblog, site_name_tag] do %>
 <header class="header">
   <div class="header__section header__section--logo">
     <a href="/" class="header__link" aria-labelledby="header-photoblog-name">
-      <h1>
+      <%= content_tag site_name_tag do %>
         <% if @photoblog.header_logo_svg.present? %>
           <span class="sr-only" id="header-photoblog-name"><%= @photoblog.name %></span>
           <%= @photoblog.header_logo_svg.html_safe %>
         <% else %>
-          <%= @photoblog.name %>
+          <span id="header-photoblog-name"><%= @photoblog.name %></span>
         <% end %>
-      </h1>
+      <% end %>
     </a>
   </div>
   <div class="header__section header__section--tagline">

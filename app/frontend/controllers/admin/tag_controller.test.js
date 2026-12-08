@@ -378,4 +378,44 @@ describe('TagController', () => {
       });
     });
   });
+
+  describe('failures', () => {
+    function eventFor(action) {
+      return { preventDefault: vi.fn(), target: element.querySelector(`[data-action*="${action}"]`) };
+    }
+
+    function dangerNotification(dispatchSpy) {
+      const call = dispatchSpy.mock.calls.find(([event]) => event.type === 'notify' && event.detail.status === 'danger');
+      return call && call[0].detail.message;
+    }
+
+    it('says so when the server refuses to add the tag', async () => {
+      global.fetch.mockResolvedValueOnce({ ok: false, status: 500 });
+      const dispatchSpy = vi.spyOn(document.body, 'dispatchEvent');
+
+      await getController().add(eventFor('add'));
+
+      expect(dangerNotification(dispatchSpy)).toContain('couldn’t be added');
+    });
+
+    it('says so when a rename never gets an answer, and leaves the tag as it was', async () => {
+      global.fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      const dispatchSpy = vi.spyOn(document.body, 'dispatchEvent');
+
+      await getController().edit(eventFor('edit'));
+
+      expect(dangerNotification(dispatchSpy)).toContain('couldn’t be renamed');
+      expect(document.querySelector('[data-controller="tag"]')).toBe(element);
+    });
+
+    it('says so when a delete is refused, and keeps the tag on the page', async () => {
+      global.fetch.mockResolvedValueOnce({ ok: false, status: 404 });
+      const dispatchSpy = vi.spyOn(document.body, 'dispatchEvent');
+
+      await getController().delete(eventFor('delete'));
+
+      expect(dangerNotification(dispatchSpy)).toContain('couldn’t be deleted');
+      expect(document.body.contains(element)).toBe(true);
+    });
+  });
 });

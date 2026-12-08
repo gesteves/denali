@@ -15,7 +15,7 @@
   <% end %>
   <meta property="og:description" content="<%= truncate @photoblog.plain_about, length: 200 %>">
   <meta property="og:url" content="<%= about_url %>">
-  <meta property="og:type" content="Website">
+  <meta property="og:type" content="website">
   <meta property="og:site_name" content="<%= @photoblog.name %>">
   <meta property="og:locale" content="en_US">
   <%= auto_discovery_link_tag :atom, feed_url(format: 'atom'), title: @photoblog.name %>

@@ -74,16 +74,33 @@ export default class extends Controller {
     formData.append('crop[height]', height);
     formData.append('crop[aspect_ratio]', this.aspectRatioValue);
 
-    const response = await fetch(this.endpointValue, {
-      method: 'POST',
-      headers: new Headers({ 'X-CSRF-Token': this.csrfToken }),
-      credentials: 'include',
-      body: formData
-    });
-    // Failures come back as JSON with their own message; anything else (a 500
-    // page, a dropped connection mid-body) gets a generic one.
-    const json = await response.json().catch(() => ({ message: 'The crop couldn’t be updated.', status: 'danger' }));
-    sendNotification(json.message, json.status);
+    // One save at a time, in the order the crops were made: two requests in flight could arrive
+    // the other way round, and the server would keep the older crop.
+    this.saving = (this.saving || Promise.resolve()).then(() => this.saveCrop(formData));
+    return this.saving;
+  }
+
+  /**
+   * Sends a crop to the backend and reports how it went.
+   * @param {FormData} formData the crop to save.
+   */
+  async saveCrop (formData) {
+    const failure = { message: 'The crop couldn’t be updated.', status: 'danger' };
+    try {
+      const response = await fetch(this.endpointValue, {
+        method: 'POST',
+        headers: new Headers({ 'X-CSRF-Token': this.csrfToken }),
+        credentials: 'include',
+        body: formData
+      });
+      // Failures come back as JSON with their own message; anything else (a 500
+      // page, a dropped connection mid-body) gets a generic one.
+      const json = await response.json().catch(() => failure);
+      sendNotification(json.message, json.status);
+    } catch {
+      // The request never got an answer (offline, say).
+      sendNotification(failure.message, failure.status);
+    }
   }
 
   /**

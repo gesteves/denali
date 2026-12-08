@@ -1,4 +1,4 @@
-json.set! '@context', 'http://schema.org'
+json.set! '@context', 'https://schema.org'
 json.set! '@type', 'WebSite'
 json.set! 'url', root_url
 json.potentialAction do

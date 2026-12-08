@@ -28,18 +28,13 @@ export default class extends Controller {
     }
     const url = event.target.href;
 
-    const response = await fetch(`${url}.json`, {
-      method: 'POST',
-      body: JSON.stringify({ tags: prompt }),
-      headers: new Headers({
-        'Content-Type': 'application/json',
-        'X-CSRF-Token': this.csrfToken
-      }),
-      credentials: 'include'
-    });
-    if (!response.ok) return;
-    const json = await response.json();
-    sendNotification(json.message, json.status);
+    try {
+      const response = await this.request(url, 'POST', { tags: prompt });
+      const json = await response.json();
+      sendNotification(json.message, json.status);
+    } catch {
+      sendNotification(`The tag couldn’t be added to entries tagged "${this.nameValue}".`, 'danger');
+    }
   }
 
   /**
@@ -55,19 +50,14 @@ export default class extends Controller {
     }
     const url = event.target.href;
 
-    const response = await fetch(`${url}.json`, {
-      method: 'PATCH',
-      body: JSON.stringify({ name: prompt }),
-      headers: new Headers({
-        'Content-Type': 'application/json',
-        'X-CSRF-Token': this.csrfToken
-      }),
-      credentials: 'include'
-    });
-    if (!response.ok) return;
-    const html = await response.text();
-    this.element.outerHTML = html;
-    sendNotification(`The "${this.nameValue}" tag has been renamed to "${prompt}".`);
+    try {
+      const response = await this.request(url, 'PATCH', { name: prompt });
+      const html = await response.text();
+      this.element.outerHTML = html;
+      sendNotification(`The "${this.nameValue}" tag has been renamed to "${prompt}".`);
+    } catch {
+      sendNotification(`The "${this.nameValue}" tag couldn’t be renamed.`, 'danger');
+    }
   }
 
   /**
@@ -83,17 +73,35 @@ export default class extends Controller {
 
     const url = event.target.href;
 
+    try {
+      const response = await this.request(url, 'DELETE');
+      const json = await response.json();
+      this.element.remove();
+      sendNotification(json.message, json.status);
+    } catch {
+      sendNotification(`The "${this.nameValue}" tag couldn’t be deleted.`, 'danger');
+    }
+  }
+
+  /**
+   * Sends a JSON request for a tag. Rejects when the server refuses it as well as when it never
+   * answers, so the caller reports both the same way rather than failing silently.
+   * @param {String} url The tag's URL, without the format.
+   * @param {String} method The HTTP method.
+   * @param {Object} [body] What to send as JSON.
+   * @returns {Promise<Response>} The successful response.
+   */
+  async request (url, method, body) {
     const response = await fetch(`${url}.json`, {
-      method: 'DELETE',
+      method,
+      body: body ? JSON.stringify(body) : undefined,
       headers: new Headers({
         'Content-Type': 'application/json',
         'X-CSRF-Token': this.csrfToken
       }),
       credentials: 'include'
     });
-    if (!response.ok) return;
-    const json = await response.json();
-    this.element.remove();
-    sendNotification(json.message, json.status);
+    if (!response.ok) throw new Error(`Responded with ${response.status}`);
+    return response;
   }
 }

@@ -258,6 +258,40 @@ describe('CropperController', () => {
         expect(notifyEvent[0].detail.message).toBe('The crop couldn’t be updated.');
       });
     });
+
+    it('shows an error when the request never gets an answer', async () => {
+      global.fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      const dispatchSpy = vi.spyOn(document.body, 'dispatchEvent');
+
+      const controller = getController();
+      controller.initializedCropper = true;
+      await controller.updateCrop({ x: 0.1, y: 0.2, width: 0.5, height: 0.3 });
+
+      const notifyEvent = dispatchSpy.mock.calls.find(call => call[0].type === 'notify');
+      expect(notifyEvent[0].detail.status).toBe('danger');
+      expect(notifyEvent[0].detail.message).toBe('The crop couldn’t be updated.');
+    });
+
+    // Two requests in flight could arrive out of order, leaving the older crop saved.
+    it('waits for one save to finish before sending the next', async () => {
+      let finishFirst;
+      global.fetch.mockReturnValueOnce(new Promise((resolve) => {
+        finishFirst = () => resolve({ ok: true, json: () => Promise.resolve({ message: 'Saved', status: 'success' }) });
+      }));
+      global.fetch.mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ message: 'Saved', status: 'success' }) });
+
+      const controller = getController();
+      controller.initializedCropper = true;
+      controller.updateCrop({ x: 0.1, y: 0.2, width: 0.5, height: 0.3 });
+      const second = controller.updateCrop({ x: 0.4, y: 0.2, width: 0.5, height: 0.3 });
+
+      await vi.waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(1));
+      finishFirst();
+      await second;
+
+      expect(global.fetch).toHaveBeenCalledTimes(2);
+      expect(global.fetch.mock.calls[1][1].body.get('crop[x]')).toBe('0.4');
+    });
   });
 
   describe('disconnect', () => {

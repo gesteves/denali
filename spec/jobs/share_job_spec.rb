@@ -103,4 +103,19 @@ RSpec.describe ShareJob do
       expect(entry.reload.bluesky_shares_count).to eq(2)
     end
   end
+
+  # The counters are written without callbacks, which is what normally tells the admin.
+  describe 'recording a share' do
+    it "refreshes the admin's pages, and moves the blog their lists are cached on" do
+      blog.update_columns(updated_at: 1.day.ago)
+      allow(Turbo::StreamsChannel).to receive(:broadcast_refresh_later_to)
+
+      job.send(:record_share, entry, 'mastodon')
+
+      expect(entry.reload.mastodon_shares_count).to eq(1)
+      expect(blog.reload.updated_at).to be > 1.minute.ago
+      expect(Turbo::StreamsChannel).to have_received(:broadcast_refresh_later_to).with(entry, any_args).at_least(:once)
+      expect(Turbo::StreamsChannel).to have_received(:broadcast_refresh_later_to).with(*Entry.list_stream_for(blog), any_args).at_least(:once)
+    end
+  end
 end

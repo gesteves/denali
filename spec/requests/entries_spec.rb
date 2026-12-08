@@ -10,6 +10,16 @@ RSpec.describe "Entries", type: :request do
   end
 
   describe "GET /entries (index)" do
+    it "keeps the site's name as the heading on list pages" do
+      create(:entry, :published, :with_photo, blog: blog, user: user).photos.each { |p| attach_image_to_photo(p) }
+
+      get entries_path
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.css('h1').map { |h1| h1.text.strip }).to eq([blog.name])
+      expect(response.body).to include('<meta property="og:type" content="website">')
+    end
+
     it "renders successfully" do
       entries = create_list(:entry, 3, :published, :with_photo, blog: blog, user: user)
       entries.each { |e| e.photos.each { |p| attach_image_to_photo(p) } }
@@ -125,6 +135,30 @@ RSpec.describe "Entries", type: :request do
       expect(response.media_type).to eq('application/atom+xml')
     end
 
+    # Feed readers tell entries apart by ID, so an edit must not change it.
+    it "keeps an entry's ID the same when the entry is edited" do
+      entry = entries.first
+      get feed_path(format: 'atom')
+      id = Nokogiri::XML(response.body).remove_namespaces!.xpath('//entry/id').map(&:text).find { |text| text.end_with?("/#{entry.id}") }
+      expect(id).to eq("tag:#{URI(root_url).host},#{entry.published_at.utc.strftime('%Y-%m-%d')}:/entries/#{entry.id}")
+
+      travel_to 3.days.from_now do
+        entry.update!(title: 'A new title', slug: 'a-new-slug')
+        get feed_path(format: 'atom')
+      end
+
+      feed = Nokogiri::XML(response.body).remove_namespaces!
+      expect(feed.xpath('//entry/id').map(&:text)).to include(id)
+      expect(feed.xpath('/feed/id').text).to eq("tag:#{URI(root_url).host},#{blog.created_at.utc.strftime('%Y-%m-%d')}:")
+    end
+
+    it "gives the featured image its real media type" do
+      get feed_path(format: 'atom')
+
+      expect(response.body).to include('type="image/jpeg"')
+      expect(response.body).not_to include('image/jpg')
+    end
+
     it "redirects rss to atom feed" do
       get feed_path(format: 'rss')
       expect(response).to redirect_to(feed_url(format: 'atom', page: nil))
@@ -146,6 +180,35 @@ RSpec.describe "Entries", type: :request do
     it "renders the entry page" do
       get entry_long_path(entry.id, entry.slug)
       expect(response).to have_http_status(:success)
+    end
+
+    it "makes the entry's title the page's only top-level heading" do
+      get entry_long_path(entry.id, entry.slug)
+
+      page = Nokogiri::HTML(response.body)
+      expect(page.css('h1').map { |h1| h1.text.strip }).to eq([entry.plain_title])
+      expect(page.at_css('.header__link')['aria-labelledby']).to eq('header-photoblog-name')
+      expect(page.at_css('#header-photoblog-name').text).to eq(blog.name)
+    end
+
+    it "uses the lowercase Open Graph type" do
+      get entry_long_path(entry.id, entry.slug)
+
+      expect(response.body).to include('<meta property="og:type" content="article">')
+    end
+
+    # Cloudflare strips the ETag, so this is the only validator a browser has.
+    it "moves Last-Modified when another entry is removed" do
+      other = create(:entry, :published, :with_photo, blog: blog, user: user)
+      get entry_long_path(entry.id, entry.slug)
+      before = Time.httpdate(response.headers['Last-Modified'])
+
+      travel_to 1.hour.from_now do
+        other.destroy
+        get entry_long_path(entry.id, entry.slug)
+      end
+
+      expect(Time.httpdate(response.headers['Last-Modified'])).to be > before
     end
 
     it "redirects from unknown format" do

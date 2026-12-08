@@ -265,7 +265,10 @@ class EntriesController < ApplicationController
     latest_published_at, published_count = @photoblog.entries.where(status: 'published').pick(Arel.sql('MAX(published_at), COUNT(*)'))
     {
       etag: [@entry, settings_updated_at, latest_published_at, published_count, ENV['FLY_IMAGE_REF']],
-      last_modified: [@entry.updated_at, settings_updated_at, latest_published_at].compact.max
+      # A date can't carry the count or the deploy the ETag has. The blog's own updated_at moves
+      # whenever an entry is saved or removed (entries touch it), and the boot time stands in for
+      # the deploy.
+      last_modified: [@entry.updated_at, settings_updated_at, latest_published_at, @photoblog.updated_at, Rails.application.config.x.booted_at].compact.max
     }
   end
 end
