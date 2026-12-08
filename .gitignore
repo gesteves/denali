@@ -10,11 +10,6 @@
 
 # Ignore .env
 .env
-.env.heroku
-
-# Ignore the default SQLite database.
-/db/*.sqlite3
-/db/*.sqlite3-journal
 
 # Ignore all logfiles and tempfiles.
 /log/*
@@ -28,16 +23,12 @@
 /public/system
 /storage/*
 
-# Ignore application configuration
-/config/application.yml
-
 *.rdb
 /public/packs
 /public/packs-test
 /app/assets/builds/*
 /public/assets
 !/app/assets/builds/.keep
-/node_modules
 *.dump
 *.pem
 

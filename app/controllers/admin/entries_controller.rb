@@ -590,9 +590,9 @@ class Admin::EntriesController < AdminController
           "notifications",
           partial: "admin/shared/notification",
           locals: { status: "danger", message: message }
-        ), status: :unprocessable_entity
+        ), status: :unprocessable_content
       }
-      format.json { render json: { status: 'error', message: message }, status: :unprocessable_entity }
+      format.json { render json: { status: 'error', message: message }, status: :unprocessable_content }
     end
   end
     # Use callbacks to share common setup or constraints between actions.

@@ -24,7 +24,7 @@ RSpec.describe "Errors", type: :request do
   describe "GET /422" do
     it "renders with 422 status" do
       get "/422"
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
   end
 

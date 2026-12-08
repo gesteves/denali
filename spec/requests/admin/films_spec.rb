@@ -44,7 +44,7 @@ RSpec.describe "Admin::Films", type: :request do
       patch admin_film_path(film), params: {
         film: { display_name: '' }
       }
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
   end
 end

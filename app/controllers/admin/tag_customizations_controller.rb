@@ -23,7 +23,7 @@ class Admin::TagCustomizationsController < AdminController
         format.html { redirect_to admin_tag_customizations_path }
       else
         flash[:warning] = 'The tag settings couldn’t be saved…'
-        format.html { render :new, status: :unprocessable_entity }
+        format.html { render :new, status: :unprocessable_content }
       end
     end
   end
@@ -46,7 +46,7 @@ class Admin::TagCustomizationsController < AdminController
       else
         format.html {
           flash[:warning] = 'Your changes couldn’t be saved…'
-          render :edit, status: :unprocessable_entity
+          render :edit, status: :unprocessable_content
         }
       end
     end

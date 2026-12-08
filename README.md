@@ -194,7 +194,7 @@ fly scale memory 1gb -a denali --process-group worker
 The app automatically creates daily database backups and uploads them to Cloudflare R2.
 
 **Automated backups:**
-- Runs daily at 9:00 AM
+- Runs daily at 3:00 AM Eastern
 - Creates PostgreSQL custom format dumps (`.dump` files)
 - Uploads to the R2 bucket specified in `DB_BACKUP_BUCKET`
 - Only runs in production when `DB_BACKUP_BUCKET` and `DATABASE_URL` are set

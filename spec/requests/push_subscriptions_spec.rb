@@ -48,12 +48,12 @@ RSpec.describe "PushSubscriptions", type: :request do
 
     it "returns 422 instead of crashing when keys are missing" do
       post push_subscribe_path, params: { endpoint: valid_params[:endpoint] }, as: :json
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
 
     it "rejects endpoints that aren't push services" do
       post push_subscribe_path, params: valid_params.merge(endpoint: 'https://my-app.internal/steal'), as: :json
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
       expect(PushSubscription.count).to eq(0)
     end
 
@@ -64,7 +64,7 @@ RSpec.describe "PushSubscriptions", type: :request do
         keys: { p256dh: '', auth: '' }
       }
       post push_subscribe_path, params: invalid_params, as: :json
-      expect(response).to have_http_status(:unprocessable_entity)
+      expect(response).to have_http_status(:unprocessable_content)
     end
   end
 

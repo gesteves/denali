@@ -15,7 +15,7 @@ class PushSubscriptionsController < ApplicationController
     if push_subscription.save
       render json: { status: 'success' }, status: :created
     else
-      render json: { errors: push_subscription.errors }, status: :unprocessable_entity
+      render json: { errors: push_subscription.errors }, status: :unprocessable_content
     end
   end
 

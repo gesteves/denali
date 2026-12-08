@@ -64,7 +64,6 @@ Rails.application.configure do
     Bullet.add_footer = true
   end
 
-  config.time_zone = 'Eastern Time (US & Canada)'
   config.action_controller.action_on_open_redirect = :log
   config.active_storage.variant_processor = :mini_magick
 end

@@ -87,7 +87,6 @@ Rails.application.configure do
   # Skip DNS rebinding protection for the default health check endpoint.
   # config.host_authorization = { exclude: ->(request) { request.path == "/up" } }
 
-  config.time_zone = 'Eastern Time (US & Canada)'
   config.active_storage.service = :cloudflare
   config.action_controller.action_on_open_redirect = :log
   # Enables ActiveStorage's image analyzer (which records width/height into blob

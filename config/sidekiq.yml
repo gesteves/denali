@@ -65,4 +65,4 @@
       cron: '0 3 * * * America/New_York'  # Run at 3:00 AM every day
       class: DatabaseBackupJob
       queue: low
-      description: "Creates a database backup and uploads it to S3."
+      description: "Creates a database backup and uploads it to R2."

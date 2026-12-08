@@ -32,16 +32,6 @@ ActsAsTaggableOn::Tag.class_eval do
     for_contexts(contexts: DEFAULT_CONTEXTS, exclude_contexts: DEFAULT_EXCLUDE_CONTEXTS)
   }
 
-  # Most popular tags by usage count
-  # @param limit [Integer] Maximum number of tags to return
-  # @param contexts [Array<String>, nil] Only include tags from these contexts (default: tags, locations)
-  # @param exclude_contexts [Array<String>, nil] Exclude tags from these contexts (default: equipment, styles)
-  def self.popular(limit: 10, contexts: DEFAULT_CONTEXTS, exclude_contexts: DEFAULT_EXCLUDE_CONTEXTS)
-    for_contexts(contexts: contexts, exclude_contexts: exclude_contexts)
-      .order(taggings_count: :desc)
-      .limit(limit)
-  end
-
   # Most recently used tags (by most recent tagging date)
   # @param limit [Integer] Maximum number of tags to return
   # @param contexts [Array<String>, nil] Only include tags from these contexts (default: tags, locations)
@@ -162,13 +152,5 @@ ActsAsTaggableOn::Tag.class_eval do
       Rails.logger.error "Tag.matching failed: #{e.message}"
       []
     end
-  end
-
-  # Instance method: find tags related to this tag
-  # @param limit [Integer] Maximum number of tags to return
-  # @param contexts [Array<String>, nil] Only include tags from these contexts (default: tags, locations)
-  # @param exclude_contexts [Array<String>, nil] Exclude tags from these contexts (default: equipment, styles)
-  def related_tags(limit: 10, contexts: DEFAULT_CONTEXTS, exclude_contexts: DEFAULT_EXCLUDE_CONTEXTS)
-    self.class.related_to(self, limit: limit, contexts: contexts, exclude_contexts: exclude_contexts)
   end
 end
