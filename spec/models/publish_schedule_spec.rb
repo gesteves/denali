@@ -22,6 +22,13 @@ RSpec.describe PublishSchedule, type: :model do
     let(:blog) { Blog.first || create(:blog) }
     let(:user) { create(:user) }
 
+    # touch_all skips the callbacks that would tell them.
+    it "refreshes the admin's open lists when a schedule changes" do
+      expect(Turbo::StreamsChannel).to receive(:broadcast_refresh_later_to).with(*Entry.list_stream_for(blog), any_args).at_least(:once)
+
+      create(:publish_schedule, blog: blog)
+    end
+
     it 'touches queued entries when schedule is saved' do
       entry = create(:entry, :queued, blog: blog, user: user)
       original_updated_at = entry.updated_at

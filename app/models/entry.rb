@@ -1087,9 +1087,21 @@ class Entry < ApplicationRecord
   # @return [void]
   def update_caption_validity
     validity = SHARE_NETWORKS.to_h { |network| [:"valid_#{network.downcase}_caption", valid_caption_for?(network)] }
+    changed = validity.any? { |column, value| self[column] != value }
     update_columns(validity.merge(updated_at: Time.current))
+    refresh_admin_pages(lists: changed)
+  end
+
+  # Tells the admin's open pages about a change made without callbacks (a counter, a flag): the
+  # blog their lists are cached on moves, and the entry's own cards refresh.
+  #
+  # @param lists [Boolean] also refresh the list pages, for a change that moves the entry in or
+  #   out of one of them (the shareable lists filter on share counts and caption flags).
+  # @return [void]
+  def refresh_admin_pages(lists: true)
     blog.touch
     broadcast_refresh_later
+    broadcast_list_refresh if lists
   end
 
   # The Cache-Tag values whose cached responses this entry appears in. Mirrors

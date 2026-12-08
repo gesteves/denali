@@ -40,5 +40,7 @@ class ShareJob < ApplicationJob
   # @param platform [String] 'bluesky', 'mastodon', 'instagram' or 'threads'.
   def record_share(entry, platform)
     Entry.update_counters(entry.id, "#{platform}_shares_count": 1, touch: :"last_shared_on_#{platform}_at")
+    # update_counters skips the callbacks that tell the admin's open pages an entry changed.
+    entry.refresh_admin_pages
   end
 end

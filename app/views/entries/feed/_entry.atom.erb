@@ -1,7 +1,7 @@
 <%# Template Dependency: entries/feed/feed_entry_body %>
 <% cache entry do %>
   <entry>
-    <id><%= atom_tag(entry.permalink_url, entry.modified_at) %></id>
+    <id><%= atom_entry_id(entry) %></id>
     <published><%= entry.published_at.utc.strftime('%FT%TZ') %></published>
     <updated><%= entry.modified_at.utc.strftime('%FT%TZ') %></updated>
     <link rel="alternate" type="text/html" href="<%= entry.permalink_url %>"/>
@@ -10,7 +10,7 @@
       <%= html_escape render(partial: 'entries/feed/feed_entry_body', formats: :html, object: entry, as: :entry).to_str %>
     </content>
     <% if entry.is_photo?%>
-      <webfeeds:featuredImage url="<%= entry.photos.first.url(width: 2560, format: 'jpeg') %>" type="image/jpg" width="2560" height="<%= entry.photos.first.height_from_width(2560) %>"/>
+      <webfeeds:featuredImage url="<%= entry.photos.first.url(width: 2560, format: 'jpeg') %>" type="image/jpeg" width="2560" height="<%= entry.photos.first.height_from_width(2560) %>"/>
     <% end %>
     <% entry.photos.each do |photo| %>
       <media:content url="<%= photo.url(width: 1280, format: 'jpeg') %>" />

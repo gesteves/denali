@@ -1,5 +1,5 @@
 json.array! entry.photos do |photo|
-  json.set! '@context', 'http://schema.org'
+  json.set! '@context', 'https://schema.org'
   json.set! '@type', 'ImageObject'
   json.set! 'contentUrl', photo.sitemap_url
   json.set! 'creditText', entry.user.name

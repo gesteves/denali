@@ -317,5 +317,26 @@ describe('FocalPointController', () => {
         expect(notifyEvent[0].detail.status).toBe('success');
       });
     });
+
+    it('says so when the server refuses the focal point', async () => {
+      global.fetch.mockResolvedValueOnce({ ok: false, status: 500 });
+      const dispatchSpy = vi.spyOn(document.body, 'dispatchEvent');
+
+      await getController().updateFocalPoint();
+
+      const notifyEvent = dispatchSpy.mock.calls.find(call => call[0].type === 'notify');
+      expect(notifyEvent[0].detail.status).toBe('danger');
+      expect(notifyEvent[0].detail.message).toBe('The focal point couldn’t be updated.');
+    });
+
+    it('says so when the request never gets an answer', async () => {
+      global.fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      const dispatchSpy = vi.spyOn(document.body, 'dispatchEvent');
+
+      await getController().updateFocalPoint();
+
+      const notifyEvent = dispatchSpy.mock.calls.find(call => call[0].type === 'notify');
+      expect(notifyEvent[0].detail.status).toBe('danger');
+    });
   });
 });

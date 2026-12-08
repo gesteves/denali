@@ -69,14 +69,19 @@ export default class extends Controller {
     formData.append('photo[focal_x]', this.focalXValue);
     formData.append('photo[focal_y]', this.focalYValue);
 
-    const response = await fetch(this.endpointValue, {
-      method: 'POST',
-      headers: new Headers({ 'X-CSRF-Token': this.csrfToken }),
-      credentials: 'include',
-      body: formData
-    });
-    if (!response.ok) return;
-    const json = await response.json();
-    sendNotification(json.message, json.status);
+    try {
+      const response = await fetch(this.endpointValue, {
+        method: 'POST',
+        headers: new Headers({ 'X-CSRF-Token': this.csrfToken }),
+        credentials: 'include',
+        body: formData
+      });
+      if (!response.ok) throw new Error(`Responded with ${response.status}`);
+      const json = await response.json();
+      sendNotification(json.message, json.status);
+    } catch {
+      // Refused, or never answered: either way the marker now shows a point that wasn't saved.
+      sendNotification('The focal point couldn’t be updated.', 'danger');
+    }
   }
 }
