@@ -14,6 +14,19 @@ class Mastodon
   # limit. It will refuse it the same way every time.
   class PermanentError < StandardError; end
 
+  # How many characters Mastodon counts every link as, whatever its real length.
+  URL_LENGTH = 23
+
+  # The length of a status as Mastodon counts it against an instance's limit: every http(s) link
+  # is 23 characters. Counting a permalink at its real length flagged captions that fit as too
+  # long.
+  #
+  # @param text [String]
+  # @return [Integer]
+  def self.status_length(text)
+    text.to_s.gsub(%r{https?://\S+}, 'x' * URL_LENGTH).length
+  end
+
   # Initializes a new Mastodon API client.
   #
   # @param base_url [String] the base URL of the Mastodon instance (e.g., 'https://mastodon.social').

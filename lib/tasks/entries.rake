@@ -102,5 +102,12 @@ namespace :entries do
       puts "\nSuccessfully updated #{updated_count} #{'entry'.pluralize(updated_count)}"
     end
   end
-end
 
+  desc 'Check again whether every entry\'s captions fit the networks\' limits'
+  task :recheck_caption_validity => :environment do
+    Blog.find_each do |blog|
+      RecheckCaptionValidityJob.perform_async(blog.id)
+      puts "Queued a caption check for every photo entry of #{blog.name}."
+    end
+  end
+end

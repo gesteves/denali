@@ -1,5 +1,8 @@
+<%# A failed search raises out of the cache block, so nothing is stored: an Elasticsearch outage
+    used to be cached as an entry with no related entries until the blog next changed. %>
+<% begin %>
 <% cache [@photoblog, entry] do %>
-  <% related_entries = entry.related %>
+  <% related_entries = entry.related(raise_on_error: true) %>
   <% if related_entries.present? %>
     <% srcset = PHOTOS[:entry_list_square][:srcset] %>
     <% sizes = PHOTOS[:entry_list_square][:sizes].join(', ') %>
@@ -14,4 +17,6 @@
       </ol>
     </section>
   <% end %>
+<% end %>
+<% rescue Entry::RelatedEntriesUnavailable %>
 <% end %>

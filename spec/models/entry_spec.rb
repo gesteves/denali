@@ -192,9 +192,9 @@ RSpec.describe Entry, type: :model do
     it 'published_at should not change on subsequent publishes' do
       entry = create(:entry, :queued, blog: blog, user: user)
       entry.publish
-      published_at = entry.published_at
+      published_at = entry.reload.published_at
       entry.publish
-      expect(entry.published_at).to eq(published_at)
+      expect(entry.reload.published_at).to eq(published_at)
     end
   end
 
@@ -443,6 +443,13 @@ RSpec.describe Entry, type: :model do
         body: body.to_json,
         headers: { 'Content-Type' => 'application/json', 'X-Elastic-Product' => 'Elasticsearch' }
       )
+    end
+
+    it 'returns nil when the search fails, or raises when asked to' do
+      stub_search({ error: 'boom' }, status: 503)
+
+      expect(entry.related).to be_nil
+      expect { entry.related(raise_on_error: true) }.to raise_error(Entry::RelatedEntriesUnavailable)
     end
 
     it 'returns the matching entries in the order Elasticsearch ranked them' do
@@ -987,6 +994,76 @@ RSpec.describe Entry, type: :model do
       entry.add_tags('Landscapes')
 
       expect(StandardSiteJob.jobs).to be_empty
+    end
+  end
+
+  describe '#publish' do
+    let(:blog) { create(:blog) }
+    let(:user) { create(:user) }
+
+    # PublishJob and the admin's button can both reach the same queued entry.
+    it "doesn't send the shares again when the entry was published in the meantime" do
+      entry = create(:entry, :queued, blog: blog, user: user)
+      stale = Entry.find(entry.id)
+      entry.publish
+
+      expect(stale).not_to receive(:enqueue_publish_jobs)
+      expect(stale.publish).to be true
+      expect(stale).to be_is_published
+    end
+
+    it 'publishes a new entry that has not been saved yet' do
+      entry = build(:entry, blog: blog, user: user, status: 'draft')
+
+      expect(entry.publish).to be true
+      expect(entry.reload).to be_is_published
+    end
+  end
+
+  describe 'shares of a newly published entry' do
+    let(:blog) { create(:blog) }
+    let(:user) { create(:user) }
+
+    before { Sidekiq::Job.clear_all }
+
+    it 'go out at once when the photos were uploaded a while ago' do
+      entry = create(:entry, :queued, :with_photo, blog: blog, user: user, post_to_mastodon: true, post_to_bluesky: true, post_to_flickr: true)
+      entry.photos.update_all(created_at: 1.hour.ago)
+      Sidekiq::Job.clear_all
+
+      entry.reload.publish
+
+      expect(MastodonJob.jobs.first['at']).to be_nil
+      expect(BlueskyJob.jobs.first['at']).to be_nil
+      expect(FlickrJob.jobs.first['at']).to be_nil
+    end
+
+    # The photo jobs are still filling in the camera, place and tags the captions use.
+    it 'wait for the photo jobs when the photos were only just uploaded' do
+      entry = create(:entry, :queued, :with_photo, blog: blog, user: user, post_to_mastodon: true, post_to_bluesky: true, post_to_flickr: true)
+      Sidekiq::Job.clear_all
+
+      freeze_time do
+        entry.reload.publish
+
+        expected = Entry::PHOTO_PROCESSING_TIME.from_now.to_f
+        expect(MastodonJob.jobs.first['at']).to be_within(1).of(expected)
+        expect(BlueskyJob.jobs.first['at']).to be_within(1).of(expected)
+        expect(FlickrJob.jobs.first['at']).to be_within(1).of(expected)
+      end
+    end
+  end
+
+  describe 'Mastodon caption length' do
+    let(:entry) { create(:entry, :published, :with_photo, blog: create(:blog), user: create(:user)) }
+
+    # Mastodon counts every link as 23 characters.
+    it 'counts links the way Mastodon does' do
+      link = "https://example.com/#{'a' * 400}"
+      entry.update!(mastodon_text: "#{'x' * 200} #{link}")
+
+      expect(entry.mastodon_caption.length).to be > 500
+      expect(entry.valid_caption_for?('Mastodon')).to be true
     end
   end
 end

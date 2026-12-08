@@ -12,6 +12,9 @@ class TagCustomization < ApplicationRecord
   before_save :cleanup_threads_topics
   # After commit, so the job can't run before the row it loads is visible.
   after_commit :cleanup_flickr_groups, on: [:create, :update], if: :saved_change_to_flickr_groups?
+  # A customization's hashtags are part of every matching entry's captions, so adding, changing or
+  # removing one can push a caption over a network's limit, or bring it back under.
+  after_commit :recheck_caption_validity
 
   def bluesky_hashtags_to_a
     return [] if self.bluesky_hashtags.blank?
@@ -91,6 +94,10 @@ class TagCustomization < ApplicationRecord
 
   def cleanup_flickr_groups
     UpdateTagCustomizationJob.perform_async(self.id)
+  end
+
+  def recheck_caption_validity
+    RecheckCaptionValidityJob.enqueue(self.blog_id) if self.blog_id.present?
   end
 
   def cleanup_threads_topics

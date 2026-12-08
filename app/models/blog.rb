@@ -146,7 +146,11 @@ class Blog < ApplicationRecord
 
   def time_to_publish_queued_entry?
     current_time = Time.current.in_time_zone(self.time_zone)
-    self.publish_schedules.where(hour: current_time.hour).count > 0
+    # When the clocks go back, an hour comes around twice and the hourly cron fires in both. The
+    # second time through, the schedule for that hour has already had its entry.
+    return false if (current_time - 1.hour).hour == current_time.hour
+
+    self.publish_schedules.where(hour: current_time.hour).exists?
   end
 
   # The Cache-Tag values whose cached responses this blog's settings appear in.

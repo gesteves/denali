@@ -71,11 +71,11 @@ class RandomNetworkShareJob < ApplicationJob
   end
 
   def reserved?(network, entry)
-    Rails.cache.exist?(reservation_key(network, entry))
+    JobState.exist?(reservation_key(network, entry))
   end
 
   def reserve(network, entry)
-    Rails.cache.write(reservation_key(network, entry), true, expires_in: RESERVATION)
+    JobState.write(reservation_key(network, entry), true, expires_in: RESERVATION)
   end
 
   # Enqueues the share with the caption that was just checked, so what goes out is what fit.

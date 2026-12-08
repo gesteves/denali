@@ -41,6 +41,38 @@ RSpec.describe ApplicationJob do
     end
   end
 
+  describe 'jobs whose record has been deleted' do
+    let(:job_class) { Class.new(ApplicationJob) }
+
+    def missing(id)
+      Photo.find(id)
+    rescue ActiveRecord::RecordNotFound => e
+      e
+    end
+
+    it 'are dropped rather than retried for weeks' do
+      expect(job_class.sidekiq_retry_in_block.call(0, missing(999_999), { 'args' => [999_999] })).to eq(:discard)
+    end
+
+    it 'are still retried when it was some other record that was missing' do
+      expect(job_class.sidekiq_retry_in_block.call(0, missing(999_999), { 'args' => [5, 'caption'] })).to be_nil
+    end
+
+    it 'are still retried for a find_by! that came up empty' do
+      error = begin
+        Photo.find_by!(id: 999_999)
+      rescue ActiveRecord::RecordNotFound => e
+        e
+      end
+
+      expect(job_class.sidekiq_retry_in_block.call(0, error, { 'args' => [999_999] })).to be_nil
+    end
+
+    it 'cope with a retry block called without the job' do
+      expect(job_class.sidekiq_retry_in_block.call(0, missing(999_999))).to be_nil
+    end
+  end
+
   describe '.enqueue_debounced' do
     # The test environment's null store never reports a key, so the window needs a real store.
     around do |example|

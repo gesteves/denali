@@ -27,17 +27,39 @@ class Instagram
     refresh_token_if_needed
   end
 
-  # Posts a single photo to Instagram Stories.
+  # Creates a media container for a single photo for Instagram Stories, ready to publish once
+  # container_status says Meta has processed it. InstagramStoryJob spreads those steps across
+  # attempts.
   # Stories don't support captions or alt text and require 9:16 aspect ratio (1080x1920 recommended).
   #
   # @param photo_url [String] the URL of the photo to post.
   # @return [String] the story container ID.
   # @raise [RuntimeError] if the post request fails.
-  def post_story(photo_url:)
-    story_container_id = create_story_container(photo_url: photo_url)
+  def create_story_container(photo_url:)
+    body = {
+      media_type: 'STORIES',
+      image_url: photo_url
+    }
 
-    wait_for_container_ready(story_container_id)
-    publish_container(story_container_id)
+    headers = {
+      'Content-Type' => 'application/json',
+      'Authorization' => "Bearer #{access_token}"
+    }
+
+    Rails.logger.info("[Instagram] Creating story container with image_url: #{photo_url}")
+
+    response = HTTParty.post(
+      "#{INSTAGRAM_GRAPH_API_BASE}/#{@ig_account_id}/media",
+      body: body.to_json,
+      headers: headers
+    )
+
+    if response.success?
+      JSON.parse(response.body)['id']
+    else
+      Rails.logger.error("[Instagram] Failed to create story container. image_url: #{photo_url}")
+      raise_api_error("Failed to create story container", response)
+    end
   end
 
   # Posts a comment on an Instagram media object.
@@ -267,72 +289,6 @@ class Instagram
 
     @social_account.update!(access_token: new_token, connected_at: Time.current)
     Rails.logger.info("[Instagram] Token refreshed for account #{@ig_account_id}")
-  end
-
-  # Creates a media container for a single photo for Instagram Stories.
-  # Stories don't support captions or alt text and require 9:16 aspect ratio (1080x1920 recommended).
-  #
-  # @param photo_url [String] the URL of the photo to post.
-  # @return [String] the story container ID.
-  # @raise [RuntimeError] if the post request fails.
-  def create_story_container(photo_url:)
-    body = {
-      media_type: 'STORIES',
-      image_url: photo_url
-    }
-
-    headers = {
-      'Content-Type' => 'application/json',
-      'Authorization' => "Bearer #{access_token}"
-    }
-
-    Rails.logger.info("[Instagram] Creating story container with image_url: #{photo_url}")
-
-    response = HTTParty.post(
-      "#{INSTAGRAM_GRAPH_API_BASE}/#{@ig_account_id}/media",
-      body: body.to_json,
-      headers: headers
-    )
-
-    if response.success?
-      JSON.parse(response.body)['id']
-    else
-      Rails.logger.error("[Instagram] Failed to create story container. image_url: #{photo_url}")
-      raise_api_error("Failed to create story container", response)
-    end
-  end
-
-  # Waits for a container to be ready (status_code = FINISHED) with error handling and timeout.
-  #
-  # @param container_id [String] the media container ID to wait for.
-  # @raise [RuntimeError] if the container status_code is ERROR, EXPIRED, times out, or has unexpected status.
-  def wait_for_container_ready(container_id)
-    max_attempts = 60
-    attempt = 0
-
-    loop do
-      sleep 5 unless Rails.env.test?
-      status = container_status(container_id)['code']
-
-      case status
-      when 'FINISHED'
-        return
-      when 'PUBLISHED'
-        Rails.logger.info "Media container #{container_id} is already published"
-        return
-      when 'ERROR'
-        raise "Media container #{container_id} failed with ERROR status"
-      when 'EXPIRED'
-        raise "Media container #{container_id} expired before it could be published"
-      when 'IN_PROGRESS'
-        attempt += 1
-        if attempt >= max_attempts
-          raise "Media container #{container_id} is still in progress after #{max_attempts * 5} seconds"
-        end
-      else
-        raise "Media container #{container_id} has unexpected status: #{status}"
-      end
-    end
   end
 
   # Parses an API error response and raises the appropriate error class.

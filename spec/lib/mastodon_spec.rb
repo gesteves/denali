@@ -226,4 +226,16 @@ RSpec.describe Mastodon do
       end
     end
   end
+
+  describe '.status_length' do
+    it 'counts every link as 23 characters, whatever its length' do
+      expect(described_class.status_length('Look: https://example.com/a/very/long/path/that/goes/on')).to eq(6 + 23)
+      expect(described_class.status_length('https://a.co http://b.co')).to eq(23 + 1 + 23)
+    end
+
+    it 'counts everything else as it is' do
+      expect(described_class.status_length('No links here')).to eq(13)
+      expect(described_class.status_length(nil)).to eq(0)
+    end
+  end
 end

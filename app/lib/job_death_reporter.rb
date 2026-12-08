@@ -12,6 +12,9 @@ module JobDeathReporter
   # @param job [Hash] the Sidekiq job payload.
   # @param exception [Exception] the error from the last attempt.
   def self.call(job, exception)
+    # A job dropped because its record was deleted is the expected end, not a failure.
+    return if job.key?('discarded_at') && ApplicationJob.record_gone?(exception, job)
+
     outcome = job.key?('discarded_at') ? 'discarded' : "gave up after #{job['retry_count'].to_i + 1} retries"
     error = JobDied.new("#{job['class']} #{outcome}: #{exception.class}: #{exception.message}")
     error.set_backtrace(exception.backtrace) if exception.backtrace
