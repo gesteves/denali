@@ -11,7 +11,7 @@ RSpec.describe AltTextJob, type: :worker do
     allow(ENV).to receive(:[]).and_call_original
     allow(ENV).to receive(:[]).with('ANTHROPIC_API_KEY').and_return('test_key')
     allow(ENV).to receive(:fetch).and_call_original
-    allow(ENV).to receive(:fetch).with('ANTHROPIC_MODEL', anything).and_return('claude-haiku-4-5')
+    allow(ENV).to receive(:fetch).with('ANTHROPIC_MODEL', anything) { |_name, default| default }
   end
 
   describe '#perform' do
@@ -19,7 +19,7 @@ RSpec.describe AltTextJob, type: :worker do
     let(:api_response) do
       {
         'content' => [
-          { 'text' => 'A beautiful sunset over mountains with golden light' }
+          { 'type' => 'text', 'text' => 'A beautiful sunset over mountains with golden light' }
         ]
       }
     end
@@ -31,7 +31,7 @@ RSpec.describe AltTextJob, type: :worker do
 
     it 'sends image to Claude API for alt text generation' do
       expect(claude_instance).to receive(:create_message) do |body|
-        expect(body[:model]).to eq('claude-haiku-4-5')
+        expect(body[:model]).to eq('claude-haiku-5-5')
         expect(body[:messages].first[:content]).to include(
           hash_including(type: 'image')
         )
@@ -49,11 +49,47 @@ RSpec.describe AltTextJob, type: :worker do
     end
 
     it 'raises error when API returns blank alt text' do
-      allow(claude_instance).to receive(:create_message).and_return({ 'content' => [{ 'text' => '' }] })
+      allow(claude_instance).to receive(:create_message).and_return({ 'content' => [{ 'type' => 'text', 'text' => '' }] })
 
       expect {
         described_class.new.perform(photo.id)
-      }.to raise_error(RuntimeError)
+      }.to raise_error(RuntimeError, /no alt text/)
+    end
+
+    it 'skips thinking blocks that come before the text' do
+      allow(claude_instance).to receive(:create_message).and_return({
+        'content' => [
+          { 'type' => 'thinking', 'thinking' => '', 'signature' => 'abc123' },
+          { 'type' => 'text', 'text' => 'A dog running on the beach' }
+        ]
+      })
+
+      described_class.new.perform(photo.id)
+
+      expect(photo.reload.auto_generated_alt_text).to eq('A dog running on the beach')
+    end
+
+    it 'raises error when the response has no text block' do
+      allow(claude_instance).to receive(:create_message).and_return({
+        'stop_reason' => 'max_tokens',
+        'content' => [{ 'type' => 'thinking', 'thinking' => '', 'signature' => 'abc123' }]
+      })
+
+      expect {
+        described_class.new.perform(photo.id)
+      }.to raise_error(RuntimeError, /no alt text/)
+    end
+
+    it 'raises error without saving partial text when Claude refuses' do
+      allow(claude_instance).to receive(:create_message).and_return({
+        'stop_reason' => 'refusal',
+        'content' => [{ 'type' => 'text', 'text' => 'A partial' }]
+      })
+
+      expect {
+        described_class.new.perform(photo.id)
+      }.to raise_error(RuntimeError, /declined/)
+      expect(photo.reload.auto_generated_alt_text).to be_blank
     end
 
     it 'raises UnprocessedPhotoError when photo lacks dimensions' do
