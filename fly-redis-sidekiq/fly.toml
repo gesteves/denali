@@ -16,16 +16,7 @@ primary_region = 'iad'
   source = "redis_data"
   destination = "/data"
 
-[[services]]
-  protocol = 'tcp'
-  internal_port = 6379
-  auto_stop_machines = 'off'
-  auto_start_machines = true
-  min_machines_running = 1
-  processes = ['app']
-
-  [[services.ports]]
-    port = 6379
+# No [[services]] on purpose: the main app uses the private .internal address, which needs none.
 
 [[vm]]
   cpu_kind = 'shared'

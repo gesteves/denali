@@ -1,9 +1,10 @@
 // Serves every image on the site, so the R2 bucket's hostname never appears in
-// a public URL. Three shapes:
+// a public URL. Two shapes:
 //
 //   /images/<options>/<key>   a single transform, e.g. width=800,format=auto
-//   /images/<key>             the original, untransformed
 //   /ig/<innerWxH>/<outerWxH>/<key>   the Instagram feed variant
+//
+// Plus POST /images/purge, which empties this Worker's cache; see the README.
 //
 // Every route runs through `cf.image` on the fetch to R2, which is the same
 // engine behind /cdn-cgi/image/ URLs. The Instagram variant pads the photo onto
@@ -39,10 +40,13 @@ const INSTAGRAM_BACKGROUND = '#ffffff';
 const INSTAGRAM_QUALITY = 100;
 const MAX_AGE = 31536000; // 1 year; a photo's key changes when the photo does
 const CACHE_TAG = 'images';
+const PURGE_PATH = '/images/purge';
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
+
+    if (request.method === 'POST' && url.pathname === PURGE_PATH) return purge(request, env, ctx);
 
     // Workers Caching only stores GET and HEAD anyway; without this, a POST was
     // answered with a fresh GET to the bucket.
@@ -69,9 +73,36 @@ export default {
   }
 };
 
+// The Workers cache can only be purged from inside the Worker. Refuses everyone when the
+// PURGE_TOKEN secret isn't set.
+async function purge(request, env, ctx) {
+  const authorization = request.headers.get('Authorization') ?? '';
+  if (!env.PURGE_TOKEN || !(await sameText(authorization, `Bearer ${env.PURGE_TOKEN}`))) {
+    return error('Forbidden', 403);
+  }
+
+  try {
+    const result = await ctx.cache.purge({ tags: [CACHE_TAG] });
+    if (result.success) return new Response('Purged', { headers: { 'cache-control': 'no-store' } });
+
+    console.log(JSON.stringify({ message: 'Purge failed', errors: result.errors }));
+  } catch (failure) {
+    console.log(JSON.stringify({ message: 'Purge failed', ...describe(failure) }));
+  }
+  return error('Could not purge', 502);
+}
+
+// Compares digests, in full, so the time it takes says nothing about the token.
+async function sameText(a, b) {
+  const [left, right] = await Promise.all([a, b].map(async (text) =>
+    new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)))));
+  return left.reduce((difference, byte, i) => difference | (byte ^ right[i]), 0) === 0;
+}
+
 async function serveTransform([, rawOptions, key], request, env) {
   const options = parseOptions(rawOptions ?? '');
-  if (!options) return error('Unsupported options', 400);
+  // Only transforms are served, so there has to be at least one option.
+  if (!options || Object.keys(options).length === 0) return error('Unsupported options', 400);
 
   // `auto` isn't a format cf.image understands, so negotiate it here. The
   // response then varies on Accept, otherwise the first browser to ask would

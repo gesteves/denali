@@ -107,6 +107,14 @@ RSpec.describe "Entries", type: :request do
       expect(response).to have_http_status(:not_found)
     end
 
+    it "cuts an overlong query short" do
+      expect(Entry).to receive(:search_with_tag_suggestions)
+        .with('a' * Entry::MAX_SEARCH_QUERY_LENGTH, anything, anything)
+        .and_raise(Faraday::ConnectionFailed.new('stop here'))
+
+      get search_path, params: { q: 'a' * 5_000 }
+    end
+
     it "returns an uncached 503 when Elasticsearch is down" do
       allow(Entry).to receive(:search_with_tag_suggestions).and_raise(Faraday::ConnectionFailed.new('connection refused'))
       allow(Bugsnag).to receive(:notify)

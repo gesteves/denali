@@ -111,6 +111,22 @@ RSpec.describe "Sessions", type: :request do
     end
   end
 
+  describe "signing in without a verified email" do
+    after { OmniAuth.config.mock_auth[:google_oauth2] = nil }
+
+    it "is rejected, even when a user has no email" do
+      create(:user).update_column(:email, nil)
+      OmniAuth.config.mock_auth[:google_oauth2] = OmniAuth::AuthHash.new(
+        provider: 'google_oauth2', uid: 'x', info: { name: 'Unverified', email: nil }
+      )
+
+      get '/auth/google_oauth2/callback'
+
+      expect(response).to redirect_to(signin_path)
+      expect(session[:user_id]).to be_nil
+    end
+  end
+
   describe "GET /auth/failure (failure)" do
     it "redirects to signin with error message" do
       get auth_failure_path, params: { message: 'access_denied' }

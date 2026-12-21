@@ -266,6 +266,52 @@ describe('fetch', () => {
     expect(response.headers.get('vary')).toBeNull();
   });
 
+  it('requires at least one option', async () => {
+    upstream('original bytes', { status: 200 });
+    const response = await get('/images/6d1r4ctntxsl');
+
+    expect(response.status).toBe(400);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(calls).toEqual([]);
+  });
+
+  describe('purging', () => {
+    const purge = async (token, authorization, result = { success: true }) => {
+      const ctx = { cache: { purge: vi.fn(async () => result) } };
+      const request = new Request('https://example.com/images/purge', {
+        method: 'POST',
+        headers: authorization ? { Authorization: authorization } : {}
+      });
+      const response = await worker.fetch(request, { ...env, PURGE_TOKEN: token }, ctx);
+      return { response, purge: ctx.cache.purge };
+    };
+
+    it('purges every image with the right token', async () => {
+      const { response, purge: purged } = await purge('secret', 'Bearer secret');
+
+      expect(response.status).toBe(200);
+      expect(purged).toHaveBeenCalledWith({ tags: ['images'] });
+    });
+
+    it.each([
+      ['a wrong token', 'secret', 'Bearer nope'],
+      ['no token', 'secret', undefined],
+      ['no secret configured', undefined, 'Bearer undefined']
+    ])('refuses with %s', async (_, token, authorization) => {
+      const { response, purge: purged } = await purge(token, authorization);
+
+      expect(response.status).toBe(403);
+      expect(purged).not.toHaveBeenCalled();
+    });
+
+    it('reports a purge that failed', async () => {
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+      const { response } = await purge('secret', 'Bearer secret', { success: false, errors: [] });
+
+      expect(response.status).toBe(502);
+    });
+  });
+
   it('drops cookies, which would make the response uncacheable', async () => {
     upstream('jpeg bytes', { status: 200, headers: { 'Set-Cookie': 'a=b' } });
     const response = await get('/images/width=608/6d1r4ctntxsl');

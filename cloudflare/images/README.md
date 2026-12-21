@@ -7,11 +7,12 @@ public URL.
 | Path | Result |
 |------|--------|
 | `/images/<options>/<key>` | The photo, transformed — e.g. `width=800,format=auto` |
-| `/images/<key>` | The original, untransformed |
 | `/ig/<innerWxH>/<outerWxH>/<key>` | The Instagram feed variant |
 
 `<key>` is an ActiveStorage blob key. Rails builds all of these URLs; see
 `app/models/concerns/thumborizable.rb` and `Photo#instagram_url`.
+
+Only transforms are served: `/images/<key>`, with no options, is a `400`.
 
 ## How it works
 
@@ -75,6 +76,16 @@ npx wrangler deploy
 Requires an Images Paid plan. Responses are cached at the edge
 for a year, which is safe because ActiveStorage keys change when a photo is
 replaced, so the URL changes with it.
+
+## Purging
+
+Set a token once with `npx wrangler secret put PURGE_TOKEN`, then:
+
+```bash
+curl -X POST -H "Authorization: Bearer $PURGE_TOKEN" https://www.allencompassingtrip.com/images/purge
+```
+
+This drops every cached image, and each is transformed again when it's next requested.
 
 ## Local development
 
