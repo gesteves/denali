@@ -30,6 +30,7 @@ module Types
     end
 
     def entries(page:, count:)
+      count_entry_page!
       entries = object.entries.with_graphql_includes.published.page(page).per(count)
       {
         entries: entries,

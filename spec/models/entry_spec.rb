@@ -10,6 +10,21 @@ RSpec.describe Entry, type: :model do
     it { should have_many(:photos).dependent(:destroy) }
   end
 
+  describe '#es_parks' do
+    let(:entry) { create(:entry, :published, :with_photo, blog: blog, user: user, show_location: true) }
+
+    before { entry.photos.first.update!(park: create(:park, code: 'yose', display_name: 'Yosemite National Park')) }
+
+    it 'indexes the park' do
+      expect(entry.reload.es_parks).to include('yose')
+    end
+
+    it 'leaves the park out when the entry hides its location' do
+      entry.update!(show_location: false)
+      expect(entry.reload.es_parks).to eq('')
+    end
+  end
+
   describe 'validations' do
     it { should validate_presence_of(:title) }
     it { should validate_inclusion_of(:status).in_array(Entry::STATUSES) }

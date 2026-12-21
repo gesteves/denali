@@ -36,7 +36,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - '6379:6379'
+      - '127.0.0.1:6379:6379'
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 5s
@@ -51,8 +51,8 @@ services:
       - xpack.ml.enabled=false
       - ES_JAVA_OPTS=-Xms512m -Xmx512m
     ports:
-      - '9200:9200'
-      - '9300:9300'
+      - '127.0.0.1:9200:9200'
+      - '127.0.0.1:9300:9300'
     volumes:
       - elasticsearch-data:/usr/share/elasticsearch/data
     healthcheck:

@@ -77,7 +77,7 @@ module Types
     end
 
     def location
-      object.formatted_location
+      object.formatted_location if location_visible?
     end
 
     def filename
@@ -85,7 +85,7 @@ module Types
     end
 
     def territories
-      object.territories.map(&:name)
+      object.territories.map(&:name) if location_visible?
     end
 
     def download_url
@@ -94,6 +94,14 @@ module Types
 
     def instagram_story_url(crop:)
       object.instagram_story_url(crop: crop)
+    end
+
+    private
+
+    # The site leaves the location out of entries that hide it, so the public API
+    # has to as well.
+    def location_visible?
+      object.entry.show_location? || context[:is_authorized]
     end
   end
 end

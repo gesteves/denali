@@ -35,6 +35,14 @@ module Types
     # request gets a fixed budget of lookups.
     MAX_RELATED_LOOKUPS = 20
 
+    # Entries lead back to their blog, and the blog to 100 more entries, so each
+    # level of nesting would multiply the last by 100. The flag only reaches the
+    # fields below this one.
+    def blog
+      context.scoped_set!(:inside_entry, true)
+      object.blog
+    end
+
     def tags
       object.combined_tags
     end

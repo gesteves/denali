@@ -259,6 +259,10 @@ class Entry < ApplicationRecord
   # (index.max_result_window), so later pages can't be fetched at all.
   MAX_SEARCH_RESULTS = 10_000
 
+  # Every word of a query becomes a fuzzy match against six fields, so an endless
+  # one is an easy way to tie up Elasticsearch.
+  MAX_SEARCH_QUERY_LENGTH = 200
+
   def self.search_page_in_range?(page, per_page)
     page.to_i >= 1 && page.to_i * per_page <= MAX_SEARCH_RESULTS
   end
@@ -665,6 +669,7 @@ class Entry < ApplicationRecord
   end
 
   def es_parks
+    return '' unless self.show_location?
     parks = self.photos.includes(:park).map(&:park).compact.uniq
     return '' if parks.empty?
 

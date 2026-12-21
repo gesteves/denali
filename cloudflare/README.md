@@ -265,6 +265,8 @@ After changing transform logic, purge `images`. There is no tag on the
 plausible-proxy: its script expires by itself in six hours, and the event
 endpoint is never cached.
 
+`POST /images/purge` purges `images`; see [the Worker's README](images/README.md#purging).
+
 ### Why the images Worker is fussy about option spellings
 
 `/images/<options>/<key>` rejects anything that isn't the one canonical spelling

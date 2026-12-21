@@ -6,6 +6,9 @@ on:
     paths:
       - 'fly-redis-sidekiq/**'
 
+permissions:
+  contents: read
+
 concurrency:
   group: deploy-redis-sidekiq
   cancel-in-progress: false
@@ -21,13 +24,16 @@ jobs:
 
     steps:
       - name: Set short SHA and commit message
+        # Passed through the environment rather than interpolated into the script.
+        env:
+          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
         run: |
-          echo "SHORT_SHA=${GITHUB_SHA::8}" >> $GITHUB_ENV
-          echo "COMMIT_MESSAGE=$(echo "${{ github.event.head_commit.message }}" | head -n 1 | sed 's/"/\\"/g')" >> $GITHUB_ENV
+          echo "SHORT_SHA=${GITHUB_SHA::8}" >> "$GITHUB_ENV"
+          echo "COMMIT_MESSAGE=$(printf '%s\n' "$HEAD_COMMIT_MESSAGE" | head -n 1 | tr -d '\r' | sed 's/[\\"]/\\&/g')" >> "$GITHUB_ENV"
 
       - name: Notify Slack (deploy starting)
         continue-on-error: true
-        uses: slackapi/slack-github-action@v4.1.0
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
           webhook-type: incoming-webhook
@@ -39,8 +45,8 @@ jobs:
                 text: "<${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}|`${{ env.SHORT_SHA }}`> - ${{ env.COMMIT_MESSAGE }}"
                 footer: "<${{ github.server_url }}/${{ github.repository }}|${{ github.repository }}> · <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow>"
 
-      - uses: actions/checkout@v7
-      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: superfly/flyctl-actions/setup-flyctl@fc53c09e1bc3be6f54706524e3b82c4f462f77be # 1.5
 
       - name: Deploy to Fly.io
         run: flyctl deploy
@@ -49,7 +55,7 @@ jobs:
       - name: Notify Slack (deploy successful)
         if: success()
         continue-on-error: true
-        uses: slackapi/slack-github-action@v4.1.0
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
           webhook-type: incoming-webhook
@@ -64,7 +70,7 @@ jobs:
       - name: Notify Slack (deploy failed)
         if: failure()
         continue-on-error: true
-        uses: slackapi/slack-github-action@v4.1.0
+        uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
         with:
           webhook: ${{ secrets.SLACK_WEBHOOK_URL }}
           webhook-type: incoming-webhook

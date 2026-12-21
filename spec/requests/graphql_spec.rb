@@ -354,6 +354,39 @@ RSpec.describe "GraphQL", type: :request do
       end
     end
 
+    describe "entry page limits" do
+      let!(:entry) { create(:entry, :published, blog: blog, user: user) }
+
+      it "refuses to list a blog's entries from inside an entry" do
+        result = execute_query('query { entries { entries { blog { entries { entries { id } } } } } }')
+
+        expect(result['errors'].map { |e| e['message'] }).to include("Entries can't be nested inside an entry")
+      end
+
+      it "still returns an entry's blog, and a blog's entries next to it" do
+        result = execute_query('query { entries { entries { blog { name } } } blog { entries { totalCount } } }')
+
+        expect(result['errors']).to be_nil
+        expect(result['data']['entries']['entries'].first['blog']['name']).to eq(blog.name)
+        expect(result['data']['blog']['entries']['totalCount']).to eq(1)
+      end
+
+      it "caps the number of entry pages per request" do
+        aliases = (1..(Types::BaseObject::MAX_ENTRY_PAGES + 1)).map { |i| "e#{i}: entries { totalCount }" }.join(' ')
+
+        result = execute_query("query { #{aliases} }")
+
+        expect(result['errors'].map { |e| e['message'] }).to include("Too many pages of entries")
+      end
+
+      it "refuses oversized queries" do
+        result = execute_query("query { blog { #{'name ' * 6_000} } }")
+
+        expect(result['data']).to be_nil
+        expect(result['errors']).to be_present
+      end
+    end
+
     describe "search query" do
       it "refuses pages past what Elasticsearch can return" do
         expect(Entry).not_to receive(:published_search)
@@ -514,6 +547,37 @@ RSpec.describe "GraphQL", type: :request do
         photo = result['data']['entry']['photos'].first
         expect(photo['latitude']).to be_present
         expect(photo['longitude']).to be_present
+      end
+
+      describe "place names" do
+        let(:query) { 'query($url: String!) { entry(url: $url) { photos { location territories } } }' }
+
+        before do
+          entry.photos.each { |p| p.update!(country: 'Canada', locality: 'Banff', territories: [create(:territory, name: 'Ktunaxa')]) }
+        end
+
+        def photo_result(**opts)
+          execute_query(query, variables: { url: entry.permalink_url }, **opts)['data']['entry']['photos'].first
+        end
+
+        it "are returned for entries that show their location" do
+          expect(photo_result['location']).to include('Banff')
+          expect(photo_result['territories']).to eq(['Ktunaxa'])
+        end
+
+        it "are left out of entries that hide their location" do
+          entry.update!(show_location: false)
+
+          expect(photo_result).to eq('location' => nil, 'territories' => nil)
+        end
+
+        it "are returned to authorized clients either way" do
+          allow(ENV).to receive(:[]).and_call_original
+          allow(ENV).to receive(:[]).with('GRAPHQL_AUTH_TOKEN').and_return('test-token')
+          entry.update!(show_location: false)
+
+          expect(photo_result(auth_token: 'test-token')['location']).to include('Banff')
+        end
       end
 
       it "does not return download URL without authorization" do

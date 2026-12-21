@@ -337,7 +337,7 @@
         </div>
       </div>
       <% if @photoblog.placeholder.attached? %>
-        <div><%= image_tag @photoblog.placeholder_url(h: 60), alt: 'Current placeholder' %></div>
+        <div><%= image_tag @photoblog.placeholder_url(height: 60), alt: 'Current placeholder' %></div>
       <% end %>
     </div>
   </div>

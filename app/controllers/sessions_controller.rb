@@ -12,7 +12,10 @@ class SessionsController < ApplicationController
     auth_hash = request.env['omniauth.auth']
 
     if auth_hash.present?
-      user = User.find_by(email: auth_hash['info']['email'])
+      # Google leaves the email out when it isn't verified, and a nil here would
+      # match any user without one.
+      email = auth_hash['info']['email'].presence
+      user = User.find_by(email: email) if email
 
       if user
         logger.tagged('Auth') { logger.info { "#{auth_hash['info']['name']} (#{auth_hash['info']['email']}) signed in" } }

@@ -25,13 +25,15 @@ module Types
     end
 
     def entries(page:, count:)
+      count_entry_page!
       entries = Entry.with_graphql_includes.published.page(page).per(count)
       build_entry_page(entries, page)
     end
 
     def search(term:, page:, count:)
+      count_entry_page!
       raise GraphQL::ExecutionError, "Search can't go past #{Entry::MAX_SEARCH_RESULTS} results" unless Entry.search_page_in_range?(page, count)
-      results = Entry.published_search(term, page, count)
+      results = Entry.published_search(term.first(Entry::MAX_SEARCH_QUERY_LENGTH), page, count)
       total_count = results.results.total
       entries = Kaminari.paginate_array(results.records, total_count: total_count).page(page).per(count)
       build_entry_page(entries, page)
