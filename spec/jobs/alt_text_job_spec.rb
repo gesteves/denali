@@ -31,7 +31,7 @@ RSpec.describe AltTextJob, type: :worker do
 
     it 'sends image to Claude API for alt text generation' do
       expect(claude_instance).to receive(:create_message) do |body|
-        expect(body[:model]).to eq('claude-haiku-5-5')
+        expect(body[:model]).to eq('claude-sonnet-5-6')
         expect(body[:messages].first[:content]).to include(
           hash_including(type: 'image')
         )

@@ -13,7 +13,7 @@ RSpec.describe Claude do
     let(:api_endpoint) { 'https://api.anthropic.com/v1/messages' }
     let(:request_body) do
       {
-        model: 'claude-haiku-5-5',
+        model: 'claude-sonnet-5-6',
         max_tokens: 1024,
         messages: [
           { role: 'user', content: 'Hello, Claude!' }
@@ -30,7 +30,7 @@ RSpec.describe Claude do
           'content' => [
             { 'type' => 'text', 'text' => 'Hello! How can I help you today?' }
           ],
-          'model' => 'claude-haiku-5-5',
+          'model' => 'claude-sonnet-5-6',
           'stop_reason' => 'end_turn',
           'usage' => {
             'input_tokens' => 10,

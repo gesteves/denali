@@ -5,7 +5,7 @@ class AltTextJob < ApplicationJob
     raise UnprocessedPhotoError unless photo.has_dimensions?
 
     body = {
-      model: ENV.fetch('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
+      model: ENV.fetch('ANTHROPIC_MODEL', 'claude-sonnet-5-6'),
       # Thinking counts toward this limit, so it needs more room than the alt text itself.
       max_tokens: 4096,
       system: instructions,
