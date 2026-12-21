@@ -5,8 +5,9 @@ class AltTextJob < ApplicationJob
     raise UnprocessedPhotoError unless photo.has_dimensions?
 
     body = {
-      model: ENV.fetch('ANTHROPIC_MODEL', 'claude-haiku-4-5'),
-      max_tokens: 1024,
+      model: ENV.fetch('ANTHROPIC_MODEL', 'claude-sonnet-5-6'),
+      # Thinking counts toward this limit, so it needs more room than the alt text itself.
+      max_tokens: 4096,
       system: instructions,
       messages: [
         {
@@ -29,8 +30,11 @@ class AltTextJob < ApplicationJob
     }
 
     response = Claude.new.create_message(body)
-    alt_text = response.dig('content', 0, 'text')&.strip
-    raise if alt_text.blank?
+    raise "Claude declined to write alt text for photo #{photo_id}" if response['stop_reason'] == 'refusal'
+
+    # The response can begin with thinking blocks, so find the text by type rather than by position.
+    alt_text = response['content']&.find { |block| block['type'] == 'text' }&.dig('text')&.strip
+    raise "Claude returned no alt text for photo #{photo_id}" if alt_text.blank?
     photo.auto_generated_alt_text = alt_text
     photo.alt_text_needs_review = true
     photo.save!
