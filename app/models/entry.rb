@@ -197,22 +197,6 @@ class Entry < ApplicationRecord
       .where("last_shared_on_instagram_at IS NULL OR last_shared_on_instagram_at < ?", not_shared_in.ago)
   end
 
-  def self.with_minimum_bluesky_shares
-    where(bluesky_shares_count: minimum(:bluesky_shares_count))
-  end
-
-  def self.with_minimum_mastodon_shares
-    where(mastodon_shares_count: minimum(:mastodon_shares_count))
-  end
-
-  def self.with_minimum_threads_shares
-    where(threads_shares_count: minimum(:threads_shares_count))
-  end
-
-  def self.with_minimum_instagram_shares
-    where(instagram_shares_count: minimum(:instagram_shares_count))
-  end
-
   def self.by_bluesky_share_priority
     reorder(:bluesky_shares_count, Arel.sql("COALESCE(last_shared_on_bluesky_at, published_at) ASC"))
   end
@@ -229,13 +213,12 @@ class Entry < ApplicationRecord
     reorder(:instagram_shares_count, Arel.sql("COALESCE(last_shared_on_instagram_at, published_at) ASC"))
   end
 
-  # The entries a random share on the network can pick from: the least shared of those not shared
-  # there recently.
+  # The entries a random share on the network can pick from: those not shared there recently.
+  # RandomNetworkShareJob favors the least shared of them.
   #
   # ⚠️ Only entries a share would actually post. One the share jobs refuse (no photos, a caption
-  # over the network's limit) is never recorded as shared, so it would stay in the least-shared
-  # tier while everything else moved past it, until it was all the tier held and every random
-  # share picked something that never went out.
+  # over the network's limit) is never recorded as shared, so it would stay eligible, and among the
+  # likeliest picks, for good.
   def self.eligible_for_random_share(platform:, tags: [], excluded_tags: [], not_shared_in: 1.year)
     base_query = published.photo_entries
     base_query = base_query.tagged_with(tags) if tags.any?
@@ -243,13 +226,13 @@ class Entry < ApplicationRecord
 
     case platform
     when 'Bluesky'
-      base_query.where(valid_bluesky_caption: true).shareable_on_bluesky(not_shared_in: not_shared_in).with_minimum_bluesky_shares
+      base_query.where(valid_bluesky_caption: true).shareable_on_bluesky(not_shared_in: not_shared_in)
     when 'Mastodon'
-      base_query.where(valid_mastodon_caption: true).shareable_on_mastodon(not_shared_in: not_shared_in).with_minimum_mastodon_shares
+      base_query.where(valid_mastodon_caption: true).shareable_on_mastodon(not_shared_in: not_shared_in)
     when 'Instagram'
-      base_query.where(valid_instagram_caption: true).shareable_on_instagram(not_shared_in: not_shared_in).with_minimum_instagram_shares
+      base_query.where(valid_instagram_caption: true).shareable_on_instagram(not_shared_in: not_shared_in)
     when 'Threads'
-      base_query.where(valid_threads_caption: true).shareable_on_threads(not_shared_in: not_shared_in).with_minimum_threads_shares
+      base_query.where(valid_threads_caption: true).shareable_on_threads(not_shared_in: not_shared_in)
     else
       none
     end
