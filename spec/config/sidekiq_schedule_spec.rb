@@ -13,4 +13,14 @@ RSpec.describe 'config/sidekiq.yml schedule' do
   it 'points every job at a class that exists' do
     schedule.each_value { |job| expect { job['class'].constantize }.not_to raise_error }
   end
+
+  # RandomShareJob only logs a warning for a network it doesn't know.
+  it 'only shares on networks that exist' do
+    shares = schedule.select { |_, job| job['class'] == 'RandomShareJob' }
+
+    expect(shares).not_to be_empty
+    shares.each do |name, job|
+      expect(job['args'][1] - Entry::SHARE_NETWORKS).to be_empty, "#{name} names an unknown network"
+    end
+  end
 end

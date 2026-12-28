@@ -17,15 +17,37 @@ RSpec.describe RandomShareJob, type: :worker do
       described_class.new.perform('Landscapes', %w[Bluesky Mastodon], 12, 'Cherry Blossoms')
 
       expect(network_jobs).to eq([
-        ['Bluesky', ['Landscapes'], 12, ['Cherry Blossoms'], false],
-        ['Mastodon', ['Landscapes'], 12, ['Cherry Blossoms'], false]
+        ['Bluesky', ['Landscapes'], 12, ['Cherry Blossoms']],
+        ['Mastodon', ['Landscapes'], 12, ['Cherry Blossoms']]
       ])
     end
 
-    it 'passes share_immediately along' do
-      described_class.new.perform('Great Gray Owls', ['Bluesky'], 1, [], true)
+    it 'runs each network at a random moment of its own in the next hour' do
+      job = described_class.new
+      allow(job).to receive(:rand).with(0..60).and_return(10, 50)
 
-      expect(network_jobs).to eq([['Bluesky', ['Great Gray Owls'], 1, [], true]])
+      freeze_time do
+        job.perform([], %w[Bluesky Mastodon])
+
+        expect(RandomNetworkShareJob.jobs.map { |enqueued| enqueued['at'] })
+          .to match([be_within(1).of(10.minutes.from_now.to_f), be_within(1).of(50.minutes.from_now.to_f)])
+      end
+    end
+
+    it 'runs them now if asked to share immediately' do
+      described_class.new.perform('Great Gray Owls', %w[Bluesky Mastodon], 1, [], true)
+
+      expect(network_jobs.map(&:first)).to eq(%w[Bluesky Mastodon])
+      expect(RandomNetworkShareJob.jobs.map { |job| job['at'] }).to all(be_nil)
+    end
+
+    # One at a time, a failure or a shutdown partway through would leave only some enqueued.
+    it 'enqueues all the networks in one push' do
+      expect(RandomNetworkShareJob).to receive(:perform_bulk).once.and_call_original
+
+      described_class.new.perform([], %w[Bluesky Mastodon Instagram Threads])
+
+      expect(network_jobs.size).to eq(4)
     end
 
     # Its retries would enqueue every network again, including those the failed run had done.

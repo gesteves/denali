@@ -575,14 +575,11 @@ RSpec.describe Entry, type: :model do
       expect(Entry.eligible_for_random_share(platform: 'Mastodon')).to include(shareable_entry)
     end
 
-    it 'picks the least shared among the entries it can actually post' do
+    it 'includes entries however many times they have been shared' do
       shareable_entry.update_columns(bluesky_shares_count: 3)
-      never_shared_text_only = create(:entry, :published, blog: blog, user: user, published_at: 2.years.ago)
+      less_shared = create(:entry, :published, :with_photo, blog: blog, user: user, published_at: 2.years.ago)
 
-      results = Entry.eligible_for_random_share(platform: 'Bluesky')
-
-      expect(results).to include(shareable_entry)
-      expect(results).not_to include(never_shared_text_only)
+      expect(Entry.eligible_for_random_share(platform: 'Bluesky')).to include(shareable_entry, less_shared)
     end
   end
 

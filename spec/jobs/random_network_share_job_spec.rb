@@ -29,8 +29,8 @@ RSpec.describe RandomNetworkShareJob, type: :worker do
     Sidekiq::Job.clear_all
   end
 
-  def perform(network = 'Mastodon', tags: [], months: 12, excluded: [], immediately: false)
-    described_class.new.perform(network, tags, months, excluded, immediately)
+  def perform(network = 'Mastodon', tags: [], months: 12, excluded: [])
+    described_class.new.perform(network, tags, months, excluded)
   end
 
   it 'enqueues the share with the caption it checked' do
@@ -39,17 +39,51 @@ RSpec.describe RandomNetworkShareJob, type: :worker do
     expect(MastodonJob.jobs.map { |job| job['args'] }).to eq([[entry.id, entry.caption_for('Mastodon')]])
   end
 
-  it 'shares at a random moment in the next hour, or now if asked' do
+  # The delay was on this job, so the share goes out as soon as it's picked.
+  it 'shares right away' do
     perform
-    expect(MastodonJob.jobs.last['at']).to be_present
 
-    Rails.cache.clear
-    MastodonJob.jobs.clear
-    perform(immediately: true)
     expect(MastodonJob.jobs.last['at']).to be_nil
   end
 
-  # Until the share is recorded the entry stays among the least shared, so without this the next
+  it 'still runs a job enqueued with the old share_immediately argument' do
+    described_class.new.perform('Mastodon', [], 12, [], false)
+
+    expect(MastodonJob.jobs.size).to eq(1)
+  end
+
+  # RandomShareJob checks too, but up to an hour earlier.
+  it 'does nothing within an hour of a new entry' do
+    create(:entry, :published, blog: blog, user: user, published_at: 30.minutes.ago)
+    Sidekiq::Job.clear_all
+
+    perform
+
+    expect(MastodonJob.jobs).to be_empty
+  end
+
+  # If only the least shared could be picked, a series of new photos would be shared again a year
+  # later in the order it was first posted.
+  it 'favors the less shared, without ruling out the rest' do
+    entry.update_columns(mastodon_shares_count: 9)
+    less_shared = eligible_entry(mastodon_shares_count: 1)
+    Sidekiq::Job.clear_all
+    # Makes RANDOM() repeatable, so the draws come out the same on every run.
+    Entry.connection.execute('SELECT setseed(0.5)')
+
+    60.times do
+      Rails.cache.clear
+      perform
+    end
+
+    picks = MastodonJob.jobs.map { |job| job['args'].first }.tally
+    expect(picks.values.sum).to eq(60)
+    expect(picks[entry.id]).to be_positive
+    # The weights are 1/2 and 1/10, so about 50 of the 60.
+    expect(picks[less_shared.id]).to be > 40
+  end
+
+  # Until the share is recorded the entry stays eligible, so without this the next
   # run could pick it while the first share was still on its way.
   it "doesn't pick an entry it already picked" do
     perform
@@ -66,10 +100,7 @@ RSpec.describe RandomNetworkShareJob, type: :worker do
     expect(BlueskyJob.jobs.size).to eq(1)
   end
 
-  it 'gives Bluesky the record key of the moment the post will go out' do
-    allow_any_instance_of(described_class).to receive(:rand).with(0..60).and_return(30)
-    expect(Bluesky).to receive(:new_tid).with(at: kind_of(Time)).and_call_original
-
+  it 'gives Bluesky its record key up front, so a retry replaces the post' do
     perform('Bluesky')
 
     expect(BlueskyJob.jobs.last['args']).to match([entry.id, entry.caption_for('Bluesky'), nil, nil, kind_of(String)])
