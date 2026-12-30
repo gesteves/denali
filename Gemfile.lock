@@ -137,7 +137,7 @@ GEM
       msgpack (~> 1.5)
     brakeman (8.1.1)
       racc
-    brotli (0.7.0)
+    brotli (0.9.1)
     bugsnag (6.30.0)
       concurrent-ruby (~> 1.0)
     builder (3.3.0)
