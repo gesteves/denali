@@ -31,7 +31,7 @@
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
     "jsdom": "^31.3.0",
-    "stylelint": "^18.2.0",
+    "stylelint": "^18.3.0",
     "stylelint-config-recommended-scss": "^18.0.0",
     "vitest": "^5.0.1"
   },
